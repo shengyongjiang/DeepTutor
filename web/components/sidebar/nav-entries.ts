@@ -1,4 +1,4 @@
-import { CalendarDays } from 'lucide-react'
+import { CalendarDays, Map as MapIcon } from 'lucide-react'
 import { LEARNING_HUB } from '@/lib/learning-routes'
 import {
   Bot,
@@ -13,6 +13,9 @@ import {
 } from 'lucide-react'
 
 import type { Capability } from '@/lib/capability-routes'
+
+/** The Course Map page; the only entry that depends on the Space's own data. */
+export const COURSE_MAP_HOME = '/course'
 
 export interface NavEntry {
   href: string
@@ -62,6 +65,15 @@ export const PRIMARY_NAV: NavEntry[] = [
     surfaces: ['reading', 'chat', 'books'],
   },
   { href: '/space', label: 'Learning Space', icon: LayoutGrid, tooltipKey: 'Space tooltip' },
+  {
+    // Offered only in a Space that has an imported course map: the page is a
+    // view of one course, so it has nothing to show anywhere else.
+    href: COURSE_MAP_HOME,
+    label: 'Course Map',
+    icon: MapIcon,
+    tooltipKey: 'Course Map tooltip',
+    surfaces: ['reading'],
+  },
   {
     href: '/calendar', label: 'Calendar', icon: CalendarDays, surfaces: ['chat'],
   },

@@ -40,12 +40,14 @@ import { useTranslation } from "react-i18next";
 import { useCapabilityAccess } from "@/components/access/CapabilityAccessContext";
 import {
   NAV_BY_HREF,
+  COURSE_MAP_HOME,
   DEFAULT_COLLAPSED_NAV,
   PRIMARY_NAV_HREFS,
   isNavActive,
   navVisibleUnderPolicy,
 } from "@/components/sidebar/nav-entries";
 import { useModules, moduleRouteAvailable } from "@/hooks/useModules";
+import { useCourseMapAvailable } from "@/hooks/useCourseMapAvailable";
 import { useAuthStatus } from "@/hooks/useAuthStatus";
 import { Tooltip } from "@/shared/ui/Tooltip";
 import { useDragSort, type DragSort } from "@/hooks/useDragSort";
@@ -114,13 +116,19 @@ export function SidebarNav({
 
   const { learningPolicy } = useAuthStatus();
   const { modules } = useModules();
+  // The context needs the course map; the settings page does not offer it to
+  // every Space just because the build has the page.
+  const courseMapAvailable = useCourseMapAvailable();
   const moduleHrefs = useMemo(
     () =>
-      MODULE_NAV_HREFS.filter((href) =>
-        modules !== null && moduleRouteAvailable(href, modules) &&
-        navVisibleUnderPolicy(href, learningPolicy?.allowedSurfaces ?? null),
+      MODULE_NAV_HREFS.filter(
+        (href) =>
+          (href !== COURSE_MAP_HOME || courseMapAvailable) &&
+          modules !== null &&
+          moduleRouteAvailable(href, modules) &&
+          navVisibleUnderPolicy(href, learningPolicy?.allowedSurfaces ?? null),
       ),
-    [learningPolicy, modules],
+    [courseMapAvailable, learningPolicy, modules],
   );
   const resolved = useMemo(
     () => resolveNavLayout(moduleHrefs, layout, DEFAULT_COLLAPSED_NAV),
