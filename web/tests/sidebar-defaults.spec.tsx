@@ -24,9 +24,9 @@ it("new profiles see the default features and two folded ones", () => {
     "/partners",
     "/learning",
     "/space",
-    // The Course Map ships in the default order, but a Space without one never
-    // renders it — see SidebarNav's availability gate.
-    "/course",
+    // A plugin page ships in the default order, but a Space whose gate is
+    // closed never renders it — see SidebarNav's extension gate.
+    "/ext/course-map",
     "/calendar",
     "/kanban",
   ]);

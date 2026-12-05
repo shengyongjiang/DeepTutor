@@ -5,9 +5,11 @@ the slide deck of each lecture, the required and optional readings, and the
 learner's own progress through them. It reads like a syllabus that knows where
 you stopped.
 
-The page is `/course` and each lecture opens at `/course/lectures/<n>`. The
-sidebar entry appears only in a Space that has a course map, so an ordinary
-Space keeps the sidebar it had.
+The page is `/ext/course-map`, the concept graph `/ext/course-map/concepts` and
+each lecture `/ext/course-map/lectures/<n>`; `/course*` redirects there. The
+frontend is the [`course-map` page plugin](PAGE_EXTENSIONS.md), and its sidebar
+entry appears only in a Space that has a course map, so an ordinary Space keeps
+the sidebar it had.
 
 ## Storage
 
@@ -80,10 +82,12 @@ Matching rules worth knowing before changing them:
 
 ## Frontend
 
-`web/components/course-map/` holds the two pages, `web/lib/course-map-api.ts`
-the client. Their copy is bilingual and lives in the feature (`copy.ts`) rather
-than in the shared catalogs: it is one learner's imported course, and the labels
-exist nowhere else.
+`web/extensions/course-map/` holds the plugin: `pages/` the three routes,
+`components/` the views, `api.ts` the client and `availability.ts` the
+per-Space answer behind its `workspace-has-course` gate. Their copy is bilingual
+and lives in the feature (`components/copy.ts`) rather than in the shared
+catalogs: it is one learner's imported course, and the labels exist nowhere
+else.
 
 A lecture's slide row opens
 `/learning/reading/<collection>?material=<id>&page=<n>`; the reading workspace

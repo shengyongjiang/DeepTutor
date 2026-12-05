@@ -14,7 +14,7 @@ import {
   type ConceptGraphOverview,
   type ConceptLevel,
   type ConceptNode,
-} from "@/lib/course-map-api";
+} from "@/extensions/course-map/api";
 import { ConceptDetail } from "./ConceptDetail";
 import { ConceptGraphCanvas } from "./ConceptGraphCanvas";
 import { courseMapCopy, fill, type CourseMapCopy } from "./copy";
@@ -49,7 +49,7 @@ export function ConceptGraphPage() {
   const copy = courseMapCopy(i18n.language);
   const zh = (i18n.language ?? "").startsWith("zh");
   const router = useRouter();
-  const pathname = usePathname() ?? "/course/concepts";
+  const pathname = usePathname() ?? "/ext/course-map/concepts";
   const searchParams = useSearchParams();
 
   const [graph, setGraph] = useState<ConceptGraphOverview | null>(null);

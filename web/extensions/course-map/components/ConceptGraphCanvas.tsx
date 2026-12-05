@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { Maximize2, Minus, Plus } from "lucide-react";
-import type { ConceptEdge, ConceptNode } from "@/lib/course-map-api";
+import type { ConceptEdge, ConceptNode } from "@/extensions/course-map/api";
 import { cn } from "@/shared/ui/styles";
 import type { CourseMapCopy } from "./copy";
 import { adjacency, type ConceptLayout } from "./concept-graph-layout";

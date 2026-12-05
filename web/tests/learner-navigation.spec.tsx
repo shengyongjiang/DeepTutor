@@ -8,7 +8,7 @@ vi.mock("@/lib/auth", () => ({ fetchAuthStatus: vi.fn() }));
 beforeEach(() => vi.mocked(fetchAuthStatus).mockReset());
 
 it.each([
-  [["reading"], ["/learning", "/course"]],
+  [["reading"], ["/learning", "/ext/course-map"]],
   [["books"], ["/learning"]],
   [["chat"], ["/chat", "/learning", "/calendar", "/kanban"]],
   [[], []],

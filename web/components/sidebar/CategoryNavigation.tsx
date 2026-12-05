@@ -6,7 +6,7 @@ import { useId, useState, startTransition, type ReactNode } from 'react'
 import dynamic from 'next/dynamic'
 import { usePathname, useRouter } from 'next/navigation'
 import { m, useReducedMotion } from 'framer-motion'
-import { MessageCircle, Search, Columns3, PenLine, Map as MapIcon } from 'lucide-react'
+import { MessageCircle, Search, Columns3, PenLine } from 'lucide-react'
 import {
   HomeShelfIcon,
   LearningShelfIcon,
@@ -17,11 +17,12 @@ import {
 import { useTranslation } from 'react-i18next'
 import Tooltip from '@/shared/ui/Tooltip'
 import { categoryForPath, type NavigationCategory } from '@/lib/navigation'
-import { COURSE_MAP_HOME, navVisibleUnderPolicy } from './nav-entries'
-import { useCourseMapAvailable } from '@/hooks/useCourseMapAvailable'
+import { NavigationRow, OverviewRow, Section } from './NavigationPrimitives'
+import { extensionShelfEntries } from '@/extensions/.generated/registry'
+import { useExtensionGates } from '@/extensions/gates'
+import { navVisibleUnderPolicy, surfacesVisible } from './nav-entries'
 import { useAuthStatus } from '@/hooks/useAuthStatus'
 import { navigateTask } from '@/lib/workspace-scope'
-import { NavigationRow, OverviewRow, Section } from './NavigationPrimitives'
 import { SHORTCUTS } from '@/lib/shortcuts'
 import type { LearningSessions } from './LearningNavigation'
 
@@ -220,9 +221,10 @@ export function CategoryBody({
   learningSessions?: LearningSessions
 }) {
   const { t } = useTranslation()
-  // The Course Map is a view of this Space's own course: the Home shelf offers
-  // it right under Chat, so a course Space opens onto it without switching.
-  const courseMapAvailable = useCourseMapAvailable()
+  // Page plugins that belong to this shelf, in their shipped position.
+  const pluginRows = extensionShelfEntries(useExtensionGates(), 'home').filter(entry =>
+    surfacesVisible(entry.surfaces, nav.allowedSurfaces)
+  )
   if (collapsed) return null
   return (
     <div
@@ -237,9 +239,9 @@ export function CategoryBody({
           {navVisibleUnderPolicy('/chat', nav.allowedSurfaces) && (
             <OverviewRow href="/chat" label={t('navigation.chat')} icon={MessageCircle} />
           )}
-          {courseMapAvailable && navVisibleUnderPolicy(COURSE_MAP_HOME, nav.allowedSurfaces) && (
-            <NavigationRow href={COURSE_MAP_HOME} label={t('Course Map')} icon={MapIcon} />
-          )}
+          {pluginRows.map(entry => (
+            <NavigationRow key={entry.href} href={entry.href} label={t(entry.label)} icon={entry.icon} />
+          ))}
           <Section title={t('navigation.workspace')}>
             {[
               { href: '/calendar', label: 'Calendar', icon: CalendarDays },

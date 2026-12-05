@@ -8,7 +8,7 @@ import {
   readingMaterialRoute,
   type ConceptLevel,
   type ConceptNode,
-} from "@/lib/course-map-api";
+} from "@/extensions/course-map/api";
 import { masteryTopicRoute } from "@/lib/learning-routes";
 import { scopedUrl } from "@/lib/workspace-scope";
 import { cn } from "@/shared/ui/styles";
@@ -58,7 +58,7 @@ export function ConceptDetail({
   onClose,
 }: ConceptDetailProps) {
   const { t } = useTranslation();
-  const lectureHref = concept.lecture ? scopedUrl(`/course/lectures/${concept.lecture}`) : "";
+  const lectureHref = concept.lecture ? scopedUrl(`/ext/course-map/lectures/${concept.lecture}`) : "";
   const pages = concept.pages ?? [];
   const related = (ids: string[]) => ids.map(id => concepts[id]).filter(Boolean);
   const accent = conceptClusterColor(concept, colors);

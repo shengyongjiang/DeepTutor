@@ -13,7 +13,7 @@ import type {
   ConceptNode,
   ConceptGraphOverview,
   ConceptEdge,
-} from "@/lib/course-map-api";
+} from "@/extensions/course-map/api";
 
 export const GRAPH_WIDTH = 1240;
 /** Room for a band's label on the left before its first node column. */

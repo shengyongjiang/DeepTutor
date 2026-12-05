@@ -4,7 +4,7 @@ import type {
   ConceptEdge,
   ConceptGraphOverview,
   ConceptNode,
-} from "@/lib/course-map-api";
+} from "@/extensions/course-map/api";
 import {
   CLUSTER_FALLBACK_COLORS,
   EMPTY_FILTERS,
@@ -16,7 +16,7 @@ import {
   layoutConceptGraph,
   visibleEdges,
   withConceptLevel,
-} from "@/components/course-map/concept-graph-layout";
+} from "@/extensions/course-map/components/concept-graph-layout";
 
 function cluster(
   id: string,

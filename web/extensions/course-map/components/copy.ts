@@ -1,4 +1,4 @@
-import type { LectureStatus, PaperStatus } from "@/lib/course-map-api";
+import type { LectureStatus, PaperStatus } from "@/extensions/course-map/api";
 
 /**
  * The Course Map's own copy table.
@@ -79,7 +79,7 @@ export interface CourseMapCopy {
   saved: string;
   rating: string;
   clearRating: string;
-  // -- concept graph (`/course/concepts`) ------------------------------------ //
+  // -- concept graph (`/ext/course-map/concepts`) ------------------------------------ //
   conceptGraph: string;
   courseMapTab: string;
   lectureCountTab: string;

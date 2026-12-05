@@ -1,0 +1,38 @@
+{
+  "$schema": "deeptutor.extension/v1",
+  "id": "course-map",
+  "name": "Course Map",
+  "version": "1.0.0",
+  "description": "One imported course in a Space: its lectures, readings and concept graph.",
+  "gate": "workspace-has-course",
+  "routes": [
+    { "path": "/ext/course-map", "page": "./pages/CourseMapRoute" },
+    { "path": "/ext/course-map/concepts", "page": "./pages/ConceptGraphRoute" },
+    { "path": "/ext/course-map/lectures/[n]", "page": "./pages/LectureRoute" }
+  ],
+  "nav": [
+    {
+      "id": "course-map",
+      "path": "/ext/course-map",
+      "label": "Course Map",
+      "icon": "map",
+      "tooltip": "Course Map tooltip",
+      "surfaces": ["reading"],
+      "sidebar": true,
+      "page": true,
+      "section": "home",
+      "shelves": ["home", "learning"],
+      "palette": true
+    },
+    {
+      "id": "course-map-concepts",
+      "path": "/ext/course-map/concepts",
+      "label": "Concept Graph",
+      "icon": "network",
+      "surfaces": ["reading"],
+      "section": "home",
+      "palette": true,
+      "policyPath": "/ext/course-map"
+    }
+  ]
+}

@@ -16,7 +16,7 @@ import {
   type CourseMapOverview,
   type CourseModule,
   type LectureStatus,
-} from "@/lib/course-map-api";
+} from "@/extensions/course-map/api";
 import { CourseSurfaceTabs } from "./CourseSurfaceTabs";
 import { courseMapCopy, fill } from "./copy";
 import { BADGE_ICONS, Badge, ProgressBar, StatusPill } from "./ui";
@@ -41,7 +41,7 @@ function matches(row: CourseLectureSummary, filter: Filter): boolean {
 }
 
 function lectureHref(lecture: number): string {
-  return scopedUrl(`/course/lectures/${lecture}`);
+  return scopedUrl(`/ext/course-map/lectures/${lecture}`);
 }
 
 export function CourseMapPage() {

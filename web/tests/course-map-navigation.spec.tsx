@@ -8,11 +8,11 @@ import type { NavigationCategory } from '@/lib/navigation'
 
 const state = vi.hoisted(() => ({ courseMap: false }))
 
-vi.mock('@/hooks/useCourseMapAvailable', () => ({
+vi.mock('@/extensions/course-map/availability', () => ({
   useCourseMapAvailable: () => state.courseMap,
 }))
 vi.mock('next/navigation', () => ({
-  usePathname: () => '/course',
+  usePathname: () => '/ext/course-map',
   useSearchParams: () => new URLSearchParams(),
   useRouter: () => ({ push: vi.fn(), replace: vi.fn() }),
 }))
@@ -62,11 +62,11 @@ it('offers the Course Map under Chat in the Home shelf only when the Space has o
   state.courseMap = true
   render(shelf('home'))
   const row = courseMapRow()
-  expect(row).toHaveAttribute('href', '/course')
+  expect(row).toHaveAttribute('href', '/ext/course-map')
   // Directly under Chat, before the workspace tools, so a course Space opens
   // onto the course rather than onto a shelf the learner has to switch.
   const hrefs = screen.getAllByRole('link').map(link => link.getAttribute('href'))
-  expect(hrefs.slice(0, 2)).toEqual(['/chat', '/course'])
+  expect(hrefs.slice(0, 2)).toEqual(['/chat', '/ext/course-map'])
   expect(row).toHaveAttribute('aria-current', 'page')
 })
 
@@ -84,7 +84,7 @@ it('offers the Course Map beside All Learning when the Space has one', () => {
   state.courseMap = true
   render(<LearningNavigation />)
   const row = courseMapRow()
-  expect(row).toHaveAttribute('href', '/course')
+  expect(row).toHaveAttribute('href', '/ext/course-map')
   const region = within(screen.getByRole('region', { name: 'navigation.learningRecords' }))
   expect(region.queryByRole('link', { name: 'Course Map' })).toBeNull()
   expect(screen.getByRole('link', { name: 'navigation.allLearning' })).toBeInTheDocument()

@@ -5,20 +5,21 @@ import { CalendarDays } from 'lucide-react'
 import { createPortal } from 'react-dom'
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useRouter } from 'next/navigation'
-import { Columns3, CornerDownLeft, Map as MapIcon, MessageCircle, MessagesSquare, Network, PenLine, Search, Settings, Users, type LucideIcon } from 'lucide-react'
+import { Columns3, CornerDownLeft, MessageCircle, MessagesSquare, PenLine, Search, Settings, Users, type LucideIcon } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import PartnerAvatar from '@/components/partners/PartnerAvatar'
 import { DASHBOARD_GROUPS, PERSONALIZATION_GROUPS, visibleGroups } from '@/components/space/dashboard-groups'
 import { useCapabilityFilter } from '@/features/capabilities/useCapabilityCatalog'
 import { useLearningIndex } from '@/hooks/useLearningIndex'
-import { useCourseMapAvailable } from '@/hooks/useCourseMapAvailable'
+import { extensionPaletteShortcuts } from '@/extensions/.generated/registry'
+import { useExtensionGates } from '@/extensions/gates'
 import { usePartnerNavigation } from '@/hooks/usePartnerNavigation'
 import { allLearningActivity } from '@/lib/learning-dashboard'
 import { navigateTask } from '@/lib/workspace-scope'
 import type { SessionSummary } from '@/lib/session-api'
 import { isNoteSession } from '@/lib/mastery-session'
 import { learningSurface } from '@/components/learning/surfaces'
-import { COURSE_CONCEPTS_HOME, COURSE_MAP_HOME, navVisibleUnderPolicy } from './nav-entries'
+import { navVisibleUnderPolicy } from './nav-entries'
 
 interface PaletteItem {
   id: string
@@ -62,8 +63,9 @@ export function CommandPalette({
   const available = useCapabilityFilter()
   const { sources } = useLearningIndex(open)
   const { data: partnerData } = usePartnerNavigation(open)
-  // Only a Space with an imported course has a page to open.
-  const courseMapAvailable = useCourseMapAvailable()
+  // Page plugins offer their own shortcuts; a Space that cannot open the page
+  // does not offer it here either.
+  const gates = useExtensionGates()
   const [query, setQuery] = useState('')
   const [activeIndex, setActiveIndex] = useState(0)
   const inputRef = useRef<HTMLInputElement>(null)
@@ -81,20 +83,15 @@ export function CommandPalette({
   const groups = useMemo<PaletteGroup[]>(() => {
     const go = (href: string) => () => navigateTask(href, router.push)
     const q = query.trim().toLocaleLowerCase()
-    // Both course views live under the Course Map's shelf entry, so both are
-    // gated by the same learning-policy surfaces.
+    // A plugin page listed here belongs to the same shelf entry as its
+    // sidebar row, so both are gated by the same learning-policy surfaces.
     const shortcuts: { href: string; label: string; icon: LucideIcon; policy?: string }[] = [
-      ...(courseMapAvailable
-        ? [
-            { href: COURSE_MAP_HOME, label: 'Course Map', icon: MapIcon, policy: COURSE_MAP_HOME },
-            {
-              href: COURSE_CONCEPTS_HOME,
-              label: 'Concept Graph',
-              icon: Network,
-              policy: COURSE_MAP_HOME,
-            },
-          ]
-        : []),
+      ...extensionPaletteShortcuts(gates).map(entry => ({
+        href: entry.href,
+        label: entry.label,
+        icon: entry.icon,
+        policy: entry.policyPath ?? entry.href,
+      })),
       { href: '/calendar', label: 'Calendar', icon: CalendarDays },
       { href: '/kanban', label: 'Task Board', icon: Columns3 },
       { href: '/co-writer', label: 'Co-Writer', icon: PenLine },
@@ -194,7 +191,7 @@ export function CommandPalette({
       { title: t('navigation.learning'), items: pick(learning, q ? 6 : 0) },
       { title: t('navigation.partners'), items: pick(partners, q ? 6 : 0) },
     ].filter(group => group.items.length > 0)
-  }, [query, categories, allowedSurfaces, available, sessions, sources, partnerData, onSelectSession, onNewChat, router.push, t, courseMapAvailable])
+  }, [query, categories, allowedSurfaces, available, sessions, sources, partnerData, onSelectSession, onNewChat, router.push, t, gates])
 
   const flat = groups.flatMap(group => group.items)
   const current = Math.min(activeIndex, Math.max(0, flat.length - 1))
