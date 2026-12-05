@@ -6,6 +6,8 @@ import { initI18n } from "@/i18n/init";
 import type { SessionSummary } from "@/lib/session-api";
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
+// A Space without an imported course: no Course Map entry, no extra request.
+vi.mock("@/hooks/useCourseMapAvailable", () => ({ useCourseMapAvailable: () => false }));
 vi.mock("@/features/capabilities/useCapabilityCatalog", () => ({
   useCapabilityFilter: () => null,
 }));

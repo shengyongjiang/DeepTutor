@@ -1,5 +1,5 @@
 import { CalendarDays } from 'lucide-react'
-import { Columns3, LayoutGrid, MessageCircle, PenLine, Plus, type LucideIcon } from 'lucide-react'
+import { Columns3, LayoutGrid, Map as MapIcon, MessageCircle, PenLine, Plus, type LucideIcon } from 'lucide-react'
 import {
   HomeShelfIcon,
   LearningShelfIcon,
@@ -15,7 +15,7 @@ import {
 } from '@/components/space/dashboard-groups'
 import { LEARNING_SURFACES } from '@/components/learning/surfaces'
 import { categoryForPath } from '@/lib/navigation'
-import { navVisibleUnderPolicy } from './nav-entries'
+import { COURSE_MAP_HOME, navVisibleUnderPolicy } from './nav-entries'
 
 export interface PageEntry {
   href: string
@@ -47,11 +47,14 @@ export function pageSections({
   zh,
   allowedSurfaces,
   isAvailable,
+  courseMapAvailable = false,
 }: {
   t: (key: string) => string
   zh: boolean
   allowedSurfaces: readonly string[] | null
   isAvailable: ((name: string) => boolean) | null
+  /** The Space has an imported course map, so its page exists here. */
+  courseMapAvailable?: boolean
 }): PageSection[] {
   const surfaceAllowed = (kind: string) =>
     !allowedSurfaces || allowedSurfaces.includes(kind === 'mastery' || kind === 'practice' ? 'chat' : kind)
@@ -66,6 +69,11 @@ export function pageSections({
       icon: HomeShelfIcon,
       pages: [
         { href: '/chat', label: t('Chat'), icon: MessageCircle },
+        // The course map is a view of one Space's own course, so it sits in
+        // the Home shelf beside Chat rather than in every Space's Learning shelf.
+        ...(courseMapAvailable
+          ? [{ href: COURSE_MAP_HOME, label: t('Course Map'), icon: MapIcon }]
+          : []),
         { href: '/calendar', label: t('Calendar'), icon: CalendarDays, account: true },
         { href: '/kanban', label: t('Task Board'), icon: Columns3 },
         { href: '/co-writer', label: t('Co-Writer'), icon: PenLine },

@@ -5,6 +5,10 @@ import { categoryForPath, partnerSessionHref, isNavigationTargetActive } from '@
 it('keeps old feature URLs in their new categories', () => {
   for (const path of ['/chat/old-session', '/co-writer/old-document', '/kanban'])
     expect(categoryForPath(path)).toBe('home')
+  // The course map belongs to the Space it was imported into, so it lights the
+  // same shelf as the workspace's other tools.
+  expect(categoryForPath('/course')).toBe('home')
+  expect(categoryForPath('/course/lectures/9')).toBe('home')
   for (const path of ['/learning/books/old-book', '/learning/reading/old-material'])
     expect(categoryForPath(path)).toBe('learning')
   for (const path of ['/space', '/space/chat-history', '/knowledge-bases/old-kb', '/notebooks/old-notebook'])

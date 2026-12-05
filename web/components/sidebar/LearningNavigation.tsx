@@ -5,11 +5,13 @@ import { RecordGroups, RecordHeader, RecordTime, useRecordView } from './RecordL
 import { useLayoutEffect, useState, type ReactNode } from 'react'
 import Link from 'next/link'
 import { usePathname, useSearchParams } from 'next/navigation'
-import { ChevronDown, ChevronRight, ClipboardList, LayoutGrid, ListFilter, MessageCircle, Plus } from 'lucide-react'
+import { ChevronDown, ChevronRight, ClipboardList, LayoutGrid, ListFilter, Map as MapIcon, MessageCircle, Plus } from 'lucide-react'
 import { learningSurface } from '@/components/learning/surfaces'
 import { allLearningActivity, fileLearningSessions, learningSessionKind, type LearningActivity, type LearningKind } from '@/lib/learning-dashboard'
 import { isNavigationTargetActive } from '@/lib/navigation'
 import { useLearningIndex } from '@/hooks/useLearningIndex'
+import { useCourseMapAvailable } from '@/hooks/useCourseMapAvailable'
+import { COURSE_MAP_HOME } from './nav-entries'
 import { useSidebarDrawer } from '@/components/layout/AppShell'
 import { browserStorage } from '@/shared/storage'
 import { displaySessionTitle } from '@/lib/session-title'
@@ -57,6 +59,9 @@ export function LearningNavigation({
 }) {
   const { t } = useTranslation()
   const { sources, loading, failed, retry } = useLearningIndex(active)
+  // A Space with an imported course offers its map beside the shelves the
+  // course is studied on, so learners who browse Learning still find it.
+  const courseMapAvailable = useCourseMapAvailable()
   const view = useRecordView('deeptutor.navigation.learning.sort')
   const [kindFilter, setKindFilter] = useState<KindFilter>('all')
   const pathname = usePathname()
@@ -111,6 +116,9 @@ export function LearningNavigation({
         label={t('navigation.allLearning')}
         icon={LayoutGrid}
       />
+      {courseMapAvailable && (
+        <OverviewRow href={COURSE_MAP_HOME} label={t('Course Map')} icon={MapIcon} />
+      )}
       <RecordHeader
         title={t('navigation.learningRecords')}
         count={rows.length}
