@@ -66,7 +66,7 @@ export function ConceptDetail({
   return (
     <aside
       aria-label={copy.conceptGraph}
-      className="flex min-h-0 flex-col gap-4 rounded-xl border border-[var(--border)] bg-[var(--card)] p-4 lg:sticky lg:top-4 lg:max-h-[calc(100vh-8rem)] lg:overflow-y-auto"
+      className="flex min-h-0 min-w-0 flex-col gap-4 rounded-xl border border-[var(--border)] bg-[var(--card)] p-4 lg:sticky lg:top-4 lg:max-h-[calc(100vh-8rem)] lg:overflow-y-auto"
     >
       <header className="flex items-start justify-between gap-2">
         <div className="min-w-0">

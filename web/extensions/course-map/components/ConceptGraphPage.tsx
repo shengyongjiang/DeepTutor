@@ -393,7 +393,7 @@ export function ConceptGraphPage() {
       {visible.length === 0 ? (
         <p className="py-12 text-center text-sm text-[var(--muted-foreground)]">{copy.noMatches}</p>
       ) : (
-        <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_340px]">
+        <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[minmax(0,1fr)_340px]">
           <div className="min-w-0">
             {view === "graph" ? (
               <ConceptGraphCanvas

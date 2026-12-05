@@ -296,3 +296,6 @@ def test_shipped_example_packs_validate(theme_id):
     assert pack.metadata()["css_url"] == f"/api/ext/themes/{theme_id}/tokens.css"
     assert pack.mode in {"light", "dark"}
     assert "--primary" in pack.css
+    # iOS Safari repaints a fixed background on every scroll step, which reads
+    # as a stutter over the reading canvas; a plain gradient avoids it.
+    assert "background-attachment" not in pack.css
