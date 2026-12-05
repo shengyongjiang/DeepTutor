@@ -46,6 +46,7 @@ import {
   getStoredThemePreference,
   setTheme as applyThemePreference,
   THEME_EVENT,
+  type ThemePreference,
 } from "@/lib/theme";
 import {
   detachProfileConnection,
@@ -107,7 +108,7 @@ export type {
 // ─── Domain types ─────────────────────────────────────────────────────────
 
 export type UiSettings = LearningDisplay & {
-  theme: "system" | "light" | "dark" | "glass" | "snow";
+  theme: ThemePreference;
   language: AppLanguage;
   response_language: ResponseLanguage;
   code_block_theme: string;

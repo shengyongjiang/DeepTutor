@@ -135,7 +135,10 @@ def test_next_release_pins_every_internal_dependency_to_the_new_version(tmp_path
     assert set(Requirement(raw).name for raw in extras["full"]) == {
         row["distribution"]
         for name, row in manifests().items()
-        if name not in {"core", "renderer-manim"} and not name.startswith("parser-")
+        if name not in {"core", "renderer-manim"}
+        and not name.startswith("parser-")
+        # Extensions shipped inside the core wheel are not separate extras.
+        and row["distribution"] != manifests()["core"]["distribution"]
     }
 
 

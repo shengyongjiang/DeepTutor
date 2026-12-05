@@ -111,6 +111,7 @@ vi.mock("@/lib/theme", () => ({
   getStoredThemePreference: () => null,
   resolveTheme: () => themeFixture.get(),
   subscribeToThemeChanges: themeFixture.subscribe,
+  themeUsesDarkCanvas: (theme: string) => theme === "dark" || theme === "glass",
 }));
 
 // The Mermaid child debounces renders by 600ms; fake timers let tests step

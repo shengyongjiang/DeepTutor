@@ -2155,6 +2155,43 @@ export interface paths {
     readonly patch?: never;
     readonly trace?: never;
   };
+  readonly "/api/ext/themes": {
+    readonly parameters: {
+      readonly query?: never;
+      readonly header?: never;
+      readonly path?: never;
+      readonly cookie?: never;
+    };
+    /**
+     * List Themes
+     * @description Metadata for every valid pack; broken packs are logged and skipped.
+     */
+    readonly get: operations["list_themes_api_ext_themes_get"];
+    readonly put?: never;
+    readonly post?: never;
+    readonly delete?: never;
+    readonly options?: never;
+    readonly head?: never;
+    readonly patch?: never;
+    readonly trace?: never;
+  };
+  readonly "/api/ext/themes/{theme_id}/tokens.css": {
+    readonly parameters: {
+      readonly query?: never;
+      readonly header?: never;
+      readonly path?: never;
+      readonly cookie?: never;
+    };
+    /** Theme Tokens Css */
+    readonly get: operations["theme_tokens_css_api_ext_themes__theme_id__tokens_css_get"];
+    readonly put?: never;
+    readonly post?: never;
+    readonly delete?: never;
+    readonly options?: never;
+    readonly head?: never;
+    readonly patch?: never;
+    readonly trace?: never;
+  };
   readonly "/api/file-preview/pdf": {
     readonly parameters: {
       readonly query?: never;
@@ -18071,11 +18108,8 @@ export interface components {
     };
     /** ThemeUpdate */
     readonly ThemeUpdate: {
-      /**
-       * Theme
-       * @enum {string}
-       */
-      readonly theme: "system" | "light" | "dark" | "glass" | "snow";
+      /** Theme */
+      readonly theme: string;
     };
     /**
      * TikaRemoteTest
@@ -18647,7 +18681,7 @@ export interface components {
       readonly sidebar_nav_order?:
         components["schemas"]["SidebarNavOrder"] | null;
       /** Theme */
-      readonly theme?: ("system" | "light" | "dark" | "glass" | "snow") | null;
+      readonly theme?: string | null;
     };
     /** UnitText */
     readonly UnitText: {
@@ -24906,6 +24940,59 @@ export interface operations {
       readonly cookie?: {
         readonly dt_token?: string | null;
       };
+    };
+    readonly requestBody?: never;
+    readonly responses: {
+      /** @description Successful Response */
+      readonly 200: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/json": unknown;
+        };
+      };
+      /** @description Validation Error */
+      readonly 422: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  readonly list_themes_api_ext_themes_get: {
+    readonly parameters: {
+      readonly query?: never;
+      readonly header?: never;
+      readonly path?: never;
+      readonly cookie?: never;
+    };
+    readonly requestBody?: never;
+    readonly responses: {
+      /** @description Successful Response */
+      readonly 200: {
+        headers: {
+          readonly [name: string]: unknown;
+        };
+        content: {
+          readonly "application/json": readonly {
+            readonly [key: string]: unknown;
+          }[];
+        };
+      };
+    };
+  };
+  readonly theme_tokens_css_api_ext_themes__theme_id__tokens_css_get: {
+    readonly parameters: {
+      readonly query?: never;
+      readonly header?: never;
+      readonly path: {
+        readonly theme_id: string;
+      };
+      readonly cookie?: never;
     };
     readonly requestBody?: never;
     readonly responses: {

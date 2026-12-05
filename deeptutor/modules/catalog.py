@@ -10,24 +10,89 @@ from __future__ import annotations
 from functools import cache
 from importlib import metadata
 import json
+import logging
 from pathlib import Path
 import shutil
 from typing import Any
 
 from packaging.requirements import Requirement
 
+logger = logging.getLogger(__name__)
+
+# Every manifest row is assembled and validated against these keys, so a
+# half-written external manifest fails loudly instead of with a KeyError.
+_MANIFEST_KEYS = (
+    "distribution",
+    "requires",
+    "optional",
+    "paths",
+    "capabilities",
+    "loops",
+    "tools",
+    "routes",
+    "commands",
+    "navigation",
+    "services",
+    "requirements",
+    "executables",
+)
+
 
 class ModuleUnavailable(ValueError):
     pass
 
 
+def _manifest_sources() -> list[tuple[Path, bool]]:
+    """Manifest files in precedence order, each flagged as strict.
+
+    Built-in and in-repo extension manifests ship with the code, so a bad row
+    there is a build error. Manifests dropped into ``<data>/system/modules.d``
+    at runtime are operator input: they are validated with the same rules but
+    skipped with a warning, because one broken drop-in must not stop the
+    server from assembling the modules that are still valid.
+    """
+    package_root = Path(__file__).resolve().parents[1]
+    sources = [
+        *((path, True) for path in sorted(Path(__file__).with_name("manifests").glob("*.json"))),
+        *(
+            (path, True)
+            for path in sorted((package_root / "extensions" / "manifests").glob("*.json"))
+        ),
+    ]
+    sources.extend(
+        (path, False) for path in sorted((state_path().parent / "modules.d").glob("*.json"))
+    )
+    return sources
+
+
+def _manifest_row(path: Path) -> dict[str, Any]:
+    row = json.loads(path.read_text(encoding="utf-8"))
+    if (
+        not isinstance(row, dict)
+        or row.get("schema_version") != 1
+        or row.get("id") != path.stem
+        or any(key not in row for key in _MANIFEST_KEYS)
+    ):
+        raise ValueError(f"Invalid module manifest: {path.name}")
+    return row
+
+
 @cache
 def manifests() -> dict[str, dict[str, Any]]:
-    result = {}
-    for path in sorted(Path(__file__).with_name("manifests").glob("*.json")):
-        row = json.loads(path.read_text(encoding="utf-8"))
-        if row["schema_version"] != 1 or row["id"] != path.stem:
-            raise ValueError(f"Invalid module manifest: {path.name}")
+    result: dict[str, dict[str, Any]] = {}
+    for path, strict in _manifest_sources():
+        try:
+            row = _manifest_row(path)
+        except (OSError, ValueError, TypeError) as exc:
+            if strict:
+                raise
+            logger.warning("Skipping module manifest %s: %s", path, exc)
+            continue
+        if row["id"] in result:
+            # Built-in rows win so a drop-in can never redefine a shipped
+            # module (or a route) behind the operator's back.
+            logger.warning("Duplicate module manifest id %r: %s ignored", row["id"], path)
+            continue
         result[row["id"]] = row
     owners: dict[tuple[str, str], str] = {}
     for name, row in result.items():
@@ -124,10 +189,14 @@ def installed_distributions() -> list[str]:
     """
     if source_checkout():
         return []
+    core_distribution = manifests()["core"]["distribution"]
     return [
         str(row["distribution"])
         for name, row in manifests().items()
-        if name != "core" and row.get("distribution") and installed(name)
+        if name != "core"
+        and row.get("distribution")
+        and row["distribution"] != core_distribution
+        and installed(name)
     ]
 
 
