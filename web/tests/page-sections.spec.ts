@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { locatePage, pageSections, switchDestination } from '@/components/sidebar/page-sections'
 
-const sections = (allowedSurfaces: string[] | null = null) =>
-  pageSections({ t: key => key, zh: false, allowedSurfaces, isAvailable: () => false })
+const sections = (allowedSurfaces: string[] | null = null, courseMapAvailable = false) =>
+  pageSections({ t: key => key, zh: false, allowedSurfaces, isAvailable: () => false, courseMapAvailable })
 
 describe('page sections', () => {
   it('places each index page in the shelf the sidebar shows it under', () => {
@@ -58,6 +58,30 @@ describe('page sections', () => {
     expect(personalization.pages.map(page => page.href)).toContain('/agents')
     expect(sections().find(section => section.id === 'home')!.pages.map(page => page.href)).not.toContain('/agents')
     expect(locatePage('/space/personas', sections())?.page.account).toBe(true)
+  })
+
+  it('adds the Course Map beside Chat only in a Space that has one', () => {
+    const home = (courseMapAvailable: boolean) =>
+      sections(null, courseMapAvailable).find(section => section.id === 'home')!
+    // A Space without an imported course has no page to offer, and its shelves
+    // stay exactly as they were.
+    expect(home(false).pages.map(page => page.href)).toEqual(['/chat', '/calendar', '/kanban', '/co-writer'])
+    expect(home(true).pages.map(page => page.href)).toEqual([
+      '/chat',
+      '/course',
+      '/calendar',
+      '/kanban',
+      '/co-writer',
+    ])
+    expect(home(true).pages[1]).toMatchObject({ href: '/course', label: 'Course Map' })
+  })
+
+  it('locates the course map and its lectures in the same shelf as the sidebar', () => {
+    expect(locatePage('/course', sections(null, true))?.section.id).toBe('home')
+    expect(locatePage('/course', sections(null, true))?.page.href).toBe('/course')
+    // The lecture hub draws the course's crumbs too, not a bar of its own.
+    expect(locatePage('/course/lectures/9', sections(null, true))?.page.href).toBe('/course')
+    expect(locatePage('/course/lectures/9', sections(null, false))).toBeNull()
   })
 
   it('applies the same gates as the sidebar shelves', () => {

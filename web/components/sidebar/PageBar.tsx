@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next'
 import { useAuthStatus } from '@/hooks/useAuthStatus'
 import { useDevice } from '@/hooks/useDevice'
 import { useCapabilityFilter } from '@/features/capabilities/useCapabilityCatalog'
+import { useCourseMapAvailable } from '@/hooks/useCourseMapAvailable'
 import { usePageSlotRef } from '@/components/layout/PageChrome'
 import { FeatureCrumb } from '@/components/layout/LocationCrumbs'
 import { locatePage, pageSections } from './page-sections'
@@ -13,11 +14,13 @@ function useShelves() {
   const { t, i18n } = useTranslation()
   const { learningPolicy } = useAuthStatus()
   const isAvailable = useCapabilityFilter()
+  const courseMapAvailable = useCourseMapAvailable()
   return pageSections({
     t,
     zh: (i18n?.language ?? '').startsWith('zh'),
     allowedSurfaces: learningPolicy?.allowedSurfaces ?? null,
     isAvailable,
+    courseMapAvailable,
   })
 }
 

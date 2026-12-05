@@ -39,6 +39,11 @@ vi.mock("@/components/layout/AppShell", () => ({
 vi.mock("@/hooks/useDevice", () => ({
   useDevice: () => ({ isMobile: false }),
 }));
+// A Space without an imported course: the Home shelf adds no Course Map row and
+// the hook makes no request.
+vi.mock("@/hooks/useCourseMapAvailable", () => ({
+  useCourseMapAvailable: () => false,
+}));
 vi.mock("@/components/sidebar/VersionBadge", () => ({
   VersionBadge: () => null,
 }));

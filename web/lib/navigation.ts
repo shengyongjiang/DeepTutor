@@ -23,6 +23,8 @@ export function categoryForPath(pathname: string): NavigationCategory {
     return 'learning'
   if (['/space', '/notebooks', '/knowledge-bases'].some(root => under(pathname, root)))
     return 'resources'
+  // Chat and the workspace tools, including the per-Space course map
+  // (`/course`), which `page-sections.ts` files under the same shelf.
   return 'home'
 }
 export function isLearningSession(session: SessionSummary): boolean {

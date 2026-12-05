@@ -12,6 +12,8 @@ import {
 } from '@/lib/notes-api'
 import type { NotePage, NoteSuggestion } from '@/lib/notes-api'
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn() }) }))
+// A Space without an imported course: no Course Map entry, no extra request.
+vi.mock('@/hooks/useCourseMapAvailable', () => ({ useCourseMapAvailable: () => false }))
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }))
 vi.mock('@/hooks/useAuthStatus', () => ({
   useAuthStatus: () => ({ statusAvailable: true, loading: false, enabled: false }),
