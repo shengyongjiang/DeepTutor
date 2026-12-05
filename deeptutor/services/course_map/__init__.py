@@ -5,7 +5,12 @@ one ``course_map.json`` per Space and the API merges the learner's
 ``course_progress.json`` on top of it.
 """
 
+from .files import confined_file, lecture_slides_file
 from .models import (
+    CONCEPT_LEVELS,
+    ConceptCluster,
+    ConceptProgress,
+    ConceptProgressUpdate,
     CourseLecture,
     CourseMap,
     CourseProgress,
@@ -25,7 +30,11 @@ from .store import (
     get_course_map_store,
 )
 from .view import (
+    cluster_rows,
+    concept_graph,
+    concept_nodes,
     course_stats,
+    graph_stats,
     lecture_payload,
     lecture_summary,
     overview,
@@ -34,8 +43,12 @@ from .view import (
 )
 
 __all__ = [
+    "CONCEPT_LEVELS",
     "COURSE_MAP_FILENAME",
     "COURSE_PROGRESS_FILENAME",
+    "ConceptCluster",
+    "ConceptProgress",
+    "ConceptProgressUpdate",
     "CourseLecture",
     "CourseMap",
     "CourseMapStore",
@@ -45,12 +58,18 @@ __all__ = [
     "LectureProgressUpdate",
     "PaperProgress",
     "PaperProgressUpdate",
+    "cluster_rows",
+    "concept_graph",
+    "concept_nodes",
+    "confined_file",
     "course_map_dir",
     "course_map_path",
     "course_progress_path",
     "course_stats",
     "get_course_map_store",
+    "graph_stats",
     "lecture_payload",
+    "lecture_slides_file",
     "lecture_summary",
     "overview",
     "paper_stats",

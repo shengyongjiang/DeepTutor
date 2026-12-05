@@ -11,15 +11,18 @@ models declare extra keys allowed rather than forbidden.
 
 from __future__ import annotations
 
-from typing import Literal
+from typing import Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 LectureStatus = Literal["new", "doing", "done", "blocked"]
 PaperStatus = Literal["unread", "read", "reread", "skip"]
 
 LECTURE_STATUSES: tuple[str, ...] = ("new", "doing", "done", "blocked")
 PAPER_STATUSES: tuple[str, ...] = ("unread", "read", "reread", "skip")
+
+#: A concept's mastery ladder: 未学 / 见过 / 能讲 / 能用.
+CONCEPT_LEVELS: tuple[int, ...] = (0, 1, 2, 3)
 
 
 class OutlineRow(BaseModel):
@@ -78,16 +81,59 @@ class CourseReading(BaseModel):
     note: str = ""
 
 
+class ConceptCluster(BaseModel):
+    """One band of the concept graph: a colour, a name, and its place in order."""
+
+    model_config = ConfigDict(extra="allow")
+
+    zh: str = ""
+    en: str = ""
+    color: str = ""
+    order: int = 0
+
+
 class CourseConcept(BaseModel):
+    """One concept, plus the graph edges that connect it to its neighbours.
+
+    The same model describes the course-wide ``concepts`` list and the shorter
+    per-lecture rows; a field a course does not fill in stays empty, so reading
+    a course map written before the graph existed stays valid.
+    """
+
     model_config = ConfigDict(extra="allow")
 
     id: str
     name: str = ""
     zh: str = ""
+    en: str = ""
+    cluster: str = ""
+    cluster_zh: str = ""
+    lecture: int = 0
+    pages: list[int] = Field(default_factory=list)
     # ``def`` is a Python keyword, so the field is ``definition``; the importer
     # and the UI both read this name.
     definition: str = ""
+    why: str = ""
+    #: Concept ids this one needs first, and the ones it is easily confused with.
+    pre: list[str] = Field(default_factory=list)
+    vs: list[str] = Field(default_factory=list)
+    #: The first page of ``pages``, kept for the lecture hub's jump link.
     page: int = 0
+
+    @field_validator("pages", mode="before")
+    @classmethod
+    def _flatten_pages(cls, value: Any) -> Any:
+        """Accept the source bundle's ``[{p, score}]`` rows as well as ints."""
+        if not isinstance(value, list):
+            return []
+        out: list[int] = []
+        for row in value:
+            page = row.get("p") if isinstance(row, dict) else row
+            if isinstance(page, bool) or not isinstance(page, int):
+                continue
+            if page > 0 and page not in out:
+                out.append(page)
+        return out
 
 
 class CourseCheck(BaseModel):
@@ -152,6 +198,9 @@ class CourseMap(BaseModel):
     source_dir: str = ""
     source_roots: list[str] = Field(default_factory=list)
     modules: list[CourseModule] = Field(default_factory=list)
+    #: The concept graph: cluster bands, then every concept with its edges.
+    clusters: dict[str, ConceptCluster] = Field(default_factory=dict)
+    concepts: list[CourseConcept] = Field(default_factory=list)
     lectures: list[CourseLecture] = Field(default_factory=list)
 
 
@@ -173,6 +222,27 @@ class PaperProgress(BaseModel):
     updated_at: str = ""
 
 
+class ConceptProgress(BaseModel):
+    """One concept's place on the mastery ladder, as stored.
+
+    The level is clamped rather than rejected on read: a hand-edited or
+    foreign ``course_progress.json`` holding a four-level ladder must cost this
+    one concept its level, never the whole document its lecture progress.
+    """
+
+    model_config = ConfigDict(extra="allow")
+
+    level: int = 0
+    updated_at: str = ""
+
+    @field_validator("level", mode="before")
+    @classmethod
+    def _clamp_level(cls, value: Any) -> int:
+        if isinstance(value, bool) or not isinstance(value, (int, float)):
+            return 0
+        return min(3, max(0, int(value)))
+
+
 class CourseProgress(BaseModel):
     model_config = ConfigDict(extra="allow")
 
@@ -180,6 +250,7 @@ class CourseProgress(BaseModel):
     updated_at: str = ""
     lectures: dict[str, LectureProgress] = Field(default_factory=dict)
     papers: dict[str, PaperProgress] = Field(default_factory=dict)
+    concepts: dict[str, ConceptProgress] = Field(default_factory=dict)
 
 
 class LectureProgressUpdate(BaseModel):
@@ -200,9 +271,21 @@ class PaperProgressUpdate(BaseModel):
     rating: int | None = Field(default=None, ge=0, le=5)
 
 
+class ConceptProgressUpdate(BaseModel):
+    """The mastery ladder is the whole state, so the level is required."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    level: int = Field(ge=0, le=3)
+
+
 __all__ = [
+    "CONCEPT_LEVELS",
     "LECTURE_STATUSES",
     "PAPER_STATUSES",
+    "ConceptCluster",
+    "ConceptProgress",
+    "ConceptProgressUpdate",
     "CourseCheck",
     "CourseConcept",
     "CourseLecture",

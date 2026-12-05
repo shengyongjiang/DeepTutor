@@ -5,7 +5,7 @@ import { CalendarDays } from 'lucide-react'
 import { createPortal } from 'react-dom'
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useRouter } from 'next/navigation'
-import { Columns3, CornerDownLeft, Map as MapIcon, MessageCircle, MessagesSquare, PenLine, Search, Settings, Users, type LucideIcon } from 'lucide-react'
+import { Columns3, CornerDownLeft, Map as MapIcon, MessageCircle, MessagesSquare, Network, PenLine, Search, Settings, Users, type LucideIcon } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import PartnerAvatar from '@/components/partners/PartnerAvatar'
 import { DASHBOARD_GROUPS, PERSONALIZATION_GROUPS, visibleGroups } from '@/components/space/dashboard-groups'
@@ -18,7 +18,7 @@ import { navigateTask } from '@/lib/workspace-scope'
 import type { SessionSummary } from '@/lib/session-api'
 import { isNoteSession } from '@/lib/mastery-session'
 import { learningSurface } from '@/components/learning/surfaces'
-import { COURSE_MAP_HOME, navVisibleUnderPolicy } from './nav-entries'
+import { COURSE_CONCEPTS_HOME, COURSE_MAP_HOME, navVisibleUnderPolicy } from './nav-entries'
 
 interface PaletteItem {
   id: string
@@ -81,16 +81,29 @@ export function CommandPalette({
   const groups = useMemo<PaletteGroup[]>(() => {
     const go = (href: string) => () => navigateTask(href, router.push)
     const q = query.trim().toLocaleLowerCase()
+    // Both course views live under the Course Map's shelf entry, so both are
+    // gated by the same learning-policy surfaces.
+    const shortcuts: { href: string; label: string; icon: LucideIcon; policy?: string }[] = [
+      ...(courseMapAvailable
+        ? [
+            { href: COURSE_MAP_HOME, label: 'Course Map', icon: MapIcon, policy: COURSE_MAP_HOME },
+            {
+              href: COURSE_CONCEPTS_HOME,
+              label: 'Concept Graph',
+              icon: Network,
+              policy: COURSE_MAP_HOME,
+            },
+          ]
+        : []),
+      { href: '/calendar', label: 'Calendar', icon: CalendarDays },
+      { href: '/kanban', label: 'Task Board', icon: Columns3 },
+      { href: '/co-writer', label: 'Co-Writer', icon: PenLine },
+    ]
     const places: PaletteItem[] = [
       { id: 'new-chat', label: t('navigation.newChat'), icon: glyph(PenLine), run: onNewChat },
       ...categories.map(item => ({ id: `category:${item.id}`, label: t(item.label), icon: glyph(item.icon), run: go(item.href) })),
-      ...[
-        ...(courseMapAvailable ? [{ href: COURSE_MAP_HOME, label: 'Course Map', icon: MapIcon }] : []),
-        { href: '/calendar', label: 'Calendar', icon: CalendarDays },
-              { href: '/kanban', label: 'Task Board', icon: Columns3 },
-        { href: '/co-writer', label: 'Co-Writer', icon: PenLine },
-      ]
-        .filter(item => navVisibleUnderPolicy(item.href, allowedSurfaces))
+      ...shortcuts
+        .filter(item => navVisibleUnderPolicy(item.policy ?? item.href, allowedSurfaces))
         .map(item => ({ id: item.href, label: t(item.label), icon: glyph(item.icon), run: go(item.href) })),
       ...[
         { groups: DASHBOARD_GROUPS, detail: t('navigation.resources') },
