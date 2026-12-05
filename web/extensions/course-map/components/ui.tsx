@@ -83,14 +83,16 @@ export function Card({
   return (
     <section
       className={cn(
-        "rounded-xl border border-[var(--border)] bg-[var(--card)] p-4 shadow-[var(--dt-shadow-xs,0_0_0_1px_rgba(0,0,0,.04))]",
+        "min-w-0 rounded-xl border border-[var(--border)] bg-[var(--card)] p-3.5 shadow-[var(--dt-shadow-xs,0_0_0_1px_rgba(0,0,0,.04))] sm:p-4",
         className,
       )}
     >
       {(title || action) && (
-        <header className="mb-3 flex flex-wrap items-center justify-between gap-2">
+        <header className="mb-3 flex min-w-0 flex-wrap items-center justify-between gap-x-2 gap-y-1.5">
           {title ? (
-            <h2 className="text-[13.5px] font-semibold text-[var(--foreground)]">{title}</h2>
+            <h2 className="min-w-0 break-words text-[13.5px] font-semibold text-[var(--foreground)]">
+              {title}
+            </h2>
           ) : (
             <span />
           )}

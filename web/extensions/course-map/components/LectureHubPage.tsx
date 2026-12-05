@@ -273,8 +273,8 @@ export function LectureHubPage({ lecture: lectureNumber }: { lecture: number }) 
         ) : null}
       </div>
 
-      <div className="grid gap-5 lg:grid-cols-[minmax(0,1.9fr)_minmax(0,1fr)]">
-        <div className="space-y-5">
+      <div className="grid min-w-0 grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1.9fr)_minmax(0,1fr)]">
+        <div className="min-w-0 space-y-5">
           <Card title={copy.videos}>
             <div className="space-y-2">
               {lecture.videos.youtube ? (
@@ -324,13 +324,13 @@ export function LectureHubPage({ lecture: lectureNumber }: { lecture: number }) 
 
           <Card
             title={
-              <span className="flex flex-wrap items-center gap-2">
+              <span className="flex min-w-0 flex-wrap items-center gap-2">
                 {copy.slides}
                 {slides.pages ? <Badge>{fill(copy.pages, { count: slides.pages })}</Badge> : null}
               </span>
             }
             action={
-              <span className="flex items-center gap-2">
+              <span className="flex min-w-0 max-w-full flex-wrap items-center gap-x-2 gap-y-1.5">
                 {slides.outline.length ? (
                   <button
                     type="button"
@@ -368,7 +368,7 @@ export function LectureHubPage({ lecture: lectureNumber }: { lecture: number }) 
                       {group.rows.map((row) => {
                         const links = slideLinks(hub, row.p);
                         return (
-                          <li key={row.p} className="group flex items-start gap-2 text-xs">
+                          <li key={row.p} className="group flex min-w-0 items-start gap-2 text-xs">
                             <span className="mt-px w-9 shrink-0 font-mono text-[11px] text-[var(--muted-foreground)]">
                               {`p.${row.p}`}
                             </span>
@@ -377,12 +377,12 @@ export function LectureHubPage({ lecture: lectureNumber }: { lecture: number }) 
                                 href={links.primary}
                                 target={links.primary.startsWith("http") ? "_blank" : undefined}
                                 rel="noreferrer noopener"
-                                className="min-w-0 flex-1 rounded px-1 py-0.5 text-[var(--foreground)] hover:bg-[var(--muted)]"
+                                className="min-w-0 max-w-full flex-1 break-words rounded px-1 py-0.5 text-[var(--foreground)] hover:bg-[var(--muted)]"
                               >
                                 {row.title || `p.${row.p}`}
                               </a>
                             ) : (
-                              <span className="min-w-0 flex-1 px-1 py-0.5 text-[var(--foreground)]">
+                              <span className="min-w-0 max-w-full flex-1 break-words px-1 py-0.5 text-[var(--foreground)]">
                                 {row.title || `p.${row.p}`}
                               </span>
                             )}
@@ -487,7 +487,7 @@ export function LectureHubPage({ lecture: lectureNumber }: { lecture: number }) 
           </Card>
         </div>
 
-        <div className="space-y-5">
+        <div className="min-w-0 space-y-5">
           <Card title={copy.checks}>
             <div className="space-y-1.5">
               <CheckRow
@@ -619,9 +619,9 @@ function VideoRow({
       href={href}
       target="_blank"
       rel="noreferrer noopener"
-      className="flex items-center gap-2 rounded-lg border border-[var(--border)] px-2.5 py-2 text-xs transition-colors hover:bg-[var(--muted)]"
+      className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 rounded-lg border border-[var(--border)] px-2.5 py-2 text-xs transition-colors hover:bg-[var(--muted)]"
     >
-      <span className="shrink-0 rounded-md bg-[var(--muted)] px-1.5 py-0.5 text-[11px] text-[var(--muted-foreground)]">
+      <span className="max-w-[45%] shrink-0 truncate rounded-md bg-[var(--muted)] px-1.5 py-0.5 text-[11px] text-[var(--muted-foreground)]">
         {label}
       </span>
       <span className="min-w-0 flex-1 truncate text-[var(--foreground)]">{title}</span>

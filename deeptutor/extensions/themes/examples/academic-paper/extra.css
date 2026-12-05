@@ -2,7 +2,6 @@
    long reading surfaces from looking like flat white. */
 html[data-theme="academic-paper"] body {
   background-image: linear-gradient(160deg, #fbf6ea 0%, #f5eedd 55%, #f2e9d5 100%);
-  background-attachment: fixed;
 }
 
 html[data-theme="academic-paper"] .surface-card {

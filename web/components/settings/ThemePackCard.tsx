@@ -21,7 +21,7 @@ export function ThemePackCard({
   selected: boolean;
   onSelect: (themeId: string) => void;
 }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const { background, card, foreground, primary } = pack.preview;
   const modeLabel =
     pack.mode === "light"
@@ -29,14 +29,19 @@ export function ThemePackCard({
       : pack.mode === "dark"
         ? t("Dark")
         : `${t("Light")} · ${t("Dark")}`;
-  const showChineseName = pack.name.zh && pack.name.zh !== pack.name.en;
+  // One name, in the reader's own language — the built-in tiles do the same,
+  // and two names on one 390px-wide card only ever fit as "Academic Pa… 学术纸…".
+  const zh = (i18n?.language ?? "").startsWith("zh");
+  const label = zh
+    ? pack.name.zh || pack.name.en || pack.id
+    : pack.name.en || pack.name.zh || pack.id;
 
   return (
     <button
       type="button"
       onClick={() => onSelect(pack.id)}
       aria-pressed={selected}
-      className={`group relative flex flex-col items-stretch gap-2 rounded-xl border p-1.5 text-left transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)] ${
+      className={`group relative flex min-w-0 flex-col items-stretch gap-2 rounded-xl border p-1.5 text-left transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)] ${
         selected
           ? "border-[var(--foreground)] bg-[var(--card)] shadow-sm"
           : "border-[var(--border)]/60 bg-transparent hover:border-[var(--border)] hover:bg-[var(--muted)]/25"
@@ -80,21 +85,17 @@ export function ThemePackCard({
           </div>
         )}
       </div>
-      <div className="flex items-baseline justify-between gap-1 px-1 pb-0.5">
+      <div className="flex min-w-0 items-center px-1 pb-0.5">
         <span
-          className={`truncate text-[12.5px] tracking-tight ${
+          title={label}
+          className={`min-w-0 block truncate text-[12.5px] tracking-tight ${
             selected
               ? "font-medium text-[var(--foreground)]"
               : "text-[var(--muted-foreground)] group-hover:text-[var(--foreground)]"
           }`}
         >
-          {pack.name.en}
+          {label}
         </span>
-        {showChineseName ? (
-          <span className="truncate text-[10.5px] text-[var(--muted-foreground)]/80">
-            {pack.name.zh}
-          </span>
-        ) : null}
       </div>
     </button>
   );

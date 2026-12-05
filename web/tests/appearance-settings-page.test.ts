@@ -121,3 +121,17 @@ test("appearance source contract: preview contains a line that demonstrates wrap
     "The preview needs a 120+ character line so Wrap long lines has a visible effect",
   );
 });
+
+test("appearance source contract: external pack cards own the language-matched label", () => {
+  const source = readAppearancePage();
+
+  // The grid only mounts the card; ThemePackCard picks the single name that
+  // matches the interface language (see tests/theme-pack-card.spec.tsx).
+  assert.match(source, /import \{ ThemePackCard \} from "@\/components\/settings\/ThemePackCard"/);
+  assert.match(source, /themePacks\.map\(\(pack\) => \(/);
+  assert.doesNotMatch(
+    source,
+    /pack\.name\.(en|zh)/,
+    "The Appearance page must not print both pack names itself.",
+  );
+});
