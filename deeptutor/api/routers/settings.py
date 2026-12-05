@@ -13,6 +13,7 @@ import contextlib
 from copy import deepcopy
 import json
 import logging
+import re
 import time
 from typing import Any, List, Literal, Optional
 
@@ -183,6 +184,20 @@ class SidebarNavOrder(BaseModel):
     learnResearch: List[str]
 
 
+# Built-in palettes plus the id shape an external theme pack may use. A pack
+# id is persisted verbatim in interface.json, so it is validated here rather
+# than by a closed Literal: external packs must be selectable without an
+# upstream edit per pack.
+THEME_IDS = frozenset({"system", "light", "dark", "glass", "snow"})
+_THEME_ID_PATTERN = re.compile(r"^[a-z0-9][a-z0-9-]{0,62}$")
+
+
+def validate_theme_id(value: str) -> str:
+    if value not in THEME_IDS and _THEME_ID_PATTERN.fullmatch(value) is None:
+        raise ValueError("Unknown theme")
+    return value
+
+
 class DisplaySettings(BaseModel):
     """Account-scoped learning text preferences; no interface chrome settings."""
 
@@ -199,7 +214,7 @@ class DisplaySettings(BaseModel):
 
 
 class UISettings(DisplaySettings):
-    theme: Literal["system", "light", "dark", "glass", "snow"] = "system"
+    theme: str = "system"
     language: UiLanguage = "en"
     response_language: ResponseLanguage = "en"
     sidebar_description: Optional[str] = None
@@ -207,6 +222,11 @@ class UISettings(DisplaySettings):
     code_block_theme: Optional[str] = None
     code_block_show_line_numbers: Optional[bool] = None
     code_block_wrap_long_lines: Optional[bool] = None
+
+    @field_validator("theme")
+    @classmethod
+    def validate_theme(cls, value: str) -> str:
+        return validate_theme_id(value)
 
 
 class UISettingsUpdate(DisplaySettings):
@@ -219,10 +239,10 @@ class UISettingsUpdate(DisplaySettings):
     from the frontend.
     """
 
-    # Same Literal domains as UISettings — a None default keeps them optional
+    # Same domains as UISettings — a None default keeps them optional
     # for exclude_unset partial merges, but an explicit value is still validated
     # so PUT /ui cannot persist a theme/language the app can't render.
-    theme: Literal["system", "light", "dark", "glass", "snow"] | None = None
+    theme: str | None = None
     language: UiLanguage | None = None
     response_language: ResponseLanguage | None = None
     sidebar_description: str | None = None
@@ -233,6 +253,11 @@ class UISettingsUpdate(DisplaySettings):
     # Optional by omission, never nullable: null is not a saved preference.
     content_font_scale: Literal[90, 100, 110, 125, 150] = 100
     content_line_spacing: Literal["compact", "normal", "relaxed"] = "normal"
+
+    @field_validator("theme")
+    @classmethod
+    def validate_theme(cls, value: str | None) -> str | None:
+        return None if value is None else validate_theme_id(value)
 
 
 class VoiceAutoplayUpdate(BaseModel):
@@ -248,7 +273,12 @@ class ChatResponseTimeoutUpdate(BaseModel):
 
 
 class ThemeUpdate(BaseModel):
-    theme: Literal["system", "light", "dark", "glass", "snow"]
+    theme: str
+
+    @field_validator("theme")
+    @classmethod
+    def validate_theme(cls, value: str) -> str:
+        return validate_theme_id(value)
 
 
 class LanguageUpdate(BaseModel):

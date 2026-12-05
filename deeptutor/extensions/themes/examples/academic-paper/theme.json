@@ -1,0 +1,20 @@
+{
+  "schema_version": "deeptutor.theme/v1",
+  "id": "academic-paper",
+  "name": {
+    "en": "Academic Paper",
+    "zh": "学术纸感"
+  },
+  "version": "1.0.0",
+  "author": "DeepTutor",
+  "mode": "light",
+  "based_on": "light",
+  "preview": {
+    "background": "#f7f1e3",
+    "primary": "#1f4d78",
+    "foreground": "#241d16",
+    "card": "#fffdf7"
+  },
+  "tokens_file": "tokens.css",
+  "custom_css": "extra.css"
+}

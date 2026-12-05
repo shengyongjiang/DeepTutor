@@ -1442,6 +1442,8 @@
   "Off": "Désactivé",
   "Appearance": "Apparence",
   "Pick the colour palette and interface style. Each tile previews the theme it applies.": "Choisissez la palette de couleurs et le style de l'interface. Chaque vignette prévisualise le thème appliqué.",
+  "External theme packs": "Packs de thèmes externes",
+  "Theme packs installed in data/user/settings/themes appear here. Picking one applies it immediately.": "Les packs installés dans data/user/settings/themes apparaissent ici. En choisir un l'applique immédiatement.",
   "Choose the interface language.": "Choisissez la langue de l'interface.",
   "Interface language": "Langue de l'interface",
   "Layout": "Disposition",

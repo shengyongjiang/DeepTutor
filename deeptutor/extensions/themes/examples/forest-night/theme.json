@@ -1,0 +1,19 @@
+{
+  "schema_version": "deeptutor.theme/v1",
+  "id": "forest-night",
+  "name": {
+    "en": "Forest Night",
+    "zh": "深林夜读"
+  },
+  "version": "1.0.0",
+  "author": "DeepTutor",
+  "mode": "dark",
+  "based_on": "dark",
+  "preview": {
+    "background": "#0d1a15",
+    "primary": "#4ade80",
+    "foreground": "#dbe7dd",
+    "card": "#13241d"
+  },
+  "tokens_file": "tokens.css"
+}

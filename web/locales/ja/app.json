@@ -1561,6 +1561,8 @@
   "Off": "オフ",
   "Appearance": "外観",
   "Pick the colour palette and interface style. Each tile previews the theme it applies.": "カラーパレットとインターフェースのスタイルを選択します。各タイルで適用されるテーマをプレビューできます。",
+  "External theme packs": "外部テーマパック",
+  "Theme packs installed in data/user/settings/themes appear here. Picking one applies it immediately.": "data/user/settings/themes にインストールされたテーマパックがここに表示され、選ぶとすぐに適用されます。",
   "Code blocks": "コードブロック",
   "Choose how code snippets look across the app. Changes apply immediately to saved and streamed responses.": "アプリ全体でのコードスニペットの表示方法を選択します。変更は保存済みおよびストリーミング中の応答にすぐ反映されます。",
   "Default is a clean pure-white theme with a blue accent. Cream is warm and paper-like with a terracotta accent. Dark keeps Cream's warmth on near-black. Glass adds translucent purple panels on a deep gradient.": "Default は青のアクセントを使ったすっきりした純白のテーマです。Cream は温かみのある紙のような質感でテラコッタのアクセントです。Dark は Cream の温かみをほぼ黒の背景で保ちます。Glass は深いグラデーションの上に半透明の紫のパネルを重ねます。",

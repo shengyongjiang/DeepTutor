@@ -4,6 +4,7 @@ import "./globals.css";
 import "@/features/ui-layout/classic/classic.css";
 import "@/features/ui-layout/modern/modern.css";
 import ThemeScript from "@/components/ThemeScript";
+import ThemeRuntime from "@/components/ThemeRuntime";
 import ToastViewport from "@/components/common/ToastViewport";
 import MotionProvider from "@/components/common/MotionProvider";
 import SettingsReturnTracker from "@/components/settings/SettingsReturnTracker";
@@ -63,6 +64,7 @@ export default function RootLayout({
       >
         <AppShellProvider>
           <SettingsReturnTracker />
+          <ThemeRuntime />
           <WorkspaceNavigation />
           <MotionProvider>
             <I18nClientBridge>{children}</I18nClientBridge>

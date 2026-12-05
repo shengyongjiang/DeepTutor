@@ -1579,6 +1579,8 @@
   "Off": "Aus",
   "Appearance": "Erscheinungsbild",
   "Pick the colour palette and interface style. Each tile previews the theme it applies.": "Wähle Farbpalette und Oberflächenstil. Jede Kachel zeigt eine Vorschau des Designs.",
+  "External theme packs": "Externe Theme-Pakete",
+  "Theme packs installed in data/user/settings/themes appear here. Picking one applies it immediately.": "Unter data/user/settings/themes installierte Theme-Pakete erscheinen hier. Auswählen wendet sie sofort an.",
   "Code blocks": "Codeblöcke",
   "Choose how code snippets look across the app. Changes apply immediately to saved and streamed responses.": "Wähle das Aussehen von Code-Ausschnitten in der gesamten App. Änderungen wirken sich sofort auf gespeicherte und gestreamte Antworten aus.",
   "Default is a clean pure-white theme with a blue accent. Cream is warm and paper-like with a terracotta accent. Dark keeps Cream's warmth on near-black. Glass adds translucent purple panels on a deep gradient.": "Standard ist ein schlichtes reinweißes Design mit blauem Akzent. Cream ist warm und papierähnlich mit Terrakotta-Akzent. Dark behält die Wärme von Cream auf Fast-Schwarz bei. Glass ergänzt halbtransparente lila Bereiche auf einem tiefen Farbverlauf.",

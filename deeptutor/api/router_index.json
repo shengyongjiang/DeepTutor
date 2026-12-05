@@ -1,5 +1,5 @@
 {
-  "fingerprint": "bbc98fdb1a732a745f75806db20d999e915742e1577aab3a91db5301b97de6ff",
+  "fingerprint": "09a6470e396443f015f069ecbca3f1395365b9a024347ff385126935866efcaf",
   "routers": {
     "deeptutor.api.routers.auth:router": [
       {
@@ -2122,6 +2122,64 @@
         ]
       }
     ],
+    "deeptutor.api.routers.course_map:router": [
+      {
+        "path": "",
+        "name": "get_course_map",
+        "kind": "http",
+        "methods": [
+          "GET"
+        ]
+      },
+      {
+        "path": "/concepts",
+        "name": "get_concept_graph",
+        "kind": "http",
+        "methods": [
+          "GET"
+        ]
+      },
+      {
+        "path": "/concepts/{concept_id}/progress",
+        "name": "patch_concept_progress",
+        "kind": "http",
+        "methods": [
+          "PATCH"
+        ]
+      },
+      {
+        "path": "/lectures/{lecture_number}",
+        "name": "get_lecture",
+        "kind": "http",
+        "methods": [
+          "GET"
+        ]
+      },
+      {
+        "path": "/lectures/{lecture_number}/progress",
+        "name": "patch_lecture_progress",
+        "kind": "http",
+        "methods": [
+          "PATCH"
+        ]
+      },
+      {
+        "path": "/papers/{paper_id}/progress",
+        "name": "patch_paper_progress",
+        "kind": "http",
+        "methods": [
+          "PATCH"
+        ]
+      },
+      {
+        "path": "/lectures/{lecture_number}/pdf",
+        "name": "get_lecture_slides_pdf",
+        "kind": "http",
+        "methods": [
+          "GET"
+        ]
+      }
+    ],
     "deeptutor.api.routers.book:router": [
       {
         "path": "/books/health",
@@ -3530,6 +3588,24 @@
       {
         "path": "/ui",
         "name": "get_ui_settings",
+        "kind": "http",
+        "methods": [
+          "GET"
+        ]
+      }
+    ],
+    "deeptutor.extensions.themes.router:router": [
+      {
+        "path": "",
+        "name": "list_themes",
+        "kind": "http",
+        "methods": [
+          "GET"
+        ]
+      },
+      {
+        "path": "/{theme_id}/tokens.css",
+        "name": "theme_tokens_css",
         "kind": "http",
         "methods": [
           "GET"

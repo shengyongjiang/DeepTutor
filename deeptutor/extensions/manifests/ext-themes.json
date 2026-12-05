@@ -1,0 +1,29 @@
+{
+  "schema_version": 1,
+  "id": "ext-themes",
+  "distribution": "deeptutor",
+  "requires": [],
+  "optional": [],
+  "paths": [],
+  "capabilities": {},
+  "loops": {},
+  "tools": {},
+  "routes": [
+    {
+      "reference": "deeptutor.extensions.themes.router:router",
+      "options": {
+        "prefix": "/api/ext/themes",
+        "tags": [
+          "ext-themes"
+        ]
+      },
+      "auth": "public",
+      "order": 707
+    }
+  ],
+  "commands": [],
+  "navigation": [],
+  "services": [],
+  "requirements": [],
+  "executables": []
+}

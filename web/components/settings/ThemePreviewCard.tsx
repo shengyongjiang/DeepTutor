@@ -2,9 +2,9 @@
 
 import { Check } from "lucide-react";
 
-import type { UiSettings } from "@/features/settings/store/SettingsStore";
+import type { BuiltInThemePreference } from "@/lib/theme";
 
-type Theme = UiSettings["theme"];
+type Theme = BuiltInThemePreference;
 
 // Explicit palette values lifted from app/globals.css — kept here as plain
 // hex/rgba so each preview tile can render its theme's colours even while

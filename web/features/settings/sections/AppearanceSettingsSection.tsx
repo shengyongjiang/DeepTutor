@@ -12,8 +12,11 @@ import { useTranslation } from "react-i18next";
 
 import type { CodeBlockThemeId } from "@/components/common/code-block-themes";
 import { CODE_BLOCK_THEME_OPTIONS } from "@/components/common/code-block-themes";
+import { ThemePackCard } from "@/components/settings/ThemePackCard";
 import { Toggle } from "@/components/settings/Toggle";
 import { useUiSettings } from "@/features/settings/store";
+import { useThemePacks } from "@/hooks/useThemePacks";
+import { setTheme } from "@/lib/theme";
 import { ThemePreviewCard } from "@/components/settings/ThemePreviewCard";
 import {
   SettingRow,
@@ -72,6 +75,14 @@ export default function AppearanceSettingsPage() {
     void updateCodeBlockWrapLongLines(next);
   };
 
+  // External packs are runtime CSS, so they can paint before the settings save
+  // round-trip: apply locally at once and stage the choice for the apply bar.
+  const themePacks = useThemePacks();
+  const handleSelectThemePack = (themeId: string) => {
+    setTheme(themeId);
+    void updateTheme(themeId);
+  };
+
   return (
     <div data-tour="tour-appearance">
       <SettingsPageHeader
@@ -117,6 +128,28 @@ export default function AppearanceSettingsPage() {
               "Default is a clean pure-white theme with a blue accent. Cream is warm and paper-like with a terracotta accent. Dark keeps Cream's warmth on near-black. Glass adds translucent purple panels on a deep gradient.",
             )}
           </p>
+          {themePacks.length > 0 && (
+            <div className="mt-5 border-t border-[var(--border)]/50 pt-4">
+              <div className="text-[13.5px] font-medium">
+                {t("External theme packs")}
+              </div>
+              <p className="mt-1 text-[11.5px] leading-relaxed text-[var(--muted-foreground)]/80">
+                {t(
+                  "Theme packs installed in data/user/settings/themes appear here. Picking one applies it immediately.",
+                )}
+              </p>
+              <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+                {themePacks.map((pack) => (
+                  <ThemePackCard
+                    key={pack.id}
+                    pack={pack}
+                    selected={theme === pack.id}
+                    onSelect={handleSelectThemePack}
+                  />
+                ))}
+              </div>
+            </div>
+          )}
         </div>
       </SettingSection>
 

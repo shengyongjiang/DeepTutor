@@ -12932,13 +12932,6 @@
       "ThemeUpdate": {
         "properties": {
           "theme": {
-            "enum": [
-              "system",
-              "light",
-              "dark",
-              "glass",
-              "snow"
-            ],
             "title": "Theme",
             "type": "string"
           }
@@ -14031,13 +14024,6 @@
           "theme": {
             "anyOf": [
               {
-                "enum": [
-                  "system",
-                  "light",
-                  "dark",
-                  "glass",
-                  "snow"
-                ],
                 "type": "string"
               },
               {
@@ -26020,6 +26006,73 @@
         "summary": "Delete Note Thread",
         "tags": [
           "documents"
+        ]
+      }
+    },
+    "/api/ext/themes": {
+      "get": {
+        "description": "Metadata for every valid pack; broken packs are logged and skipped.",
+        "operationId": "list_themes_api_ext_themes_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "additionalProperties": true,
+                    "type": "object"
+                  },
+                  "title": "Response List Themes Api Ext Themes Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Themes",
+        "tags": [
+          "ext-themes"
+        ]
+      }
+    },
+    "/api/ext/themes/{theme_id}/tokens.css": {
+      "get": {
+        "operationId": "theme_tokens_css_api_ext_themes__theme_id__tokens_css_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "theme_id",
+            "required": true,
+            "schema": {
+              "title": "Theme Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Theme Tokens Css",
+        "tags": [
+          "ext-themes"
         ]
       }
     },

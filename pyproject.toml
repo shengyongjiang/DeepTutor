@@ -121,6 +121,9 @@ deeptutor = [
     "**/*.ts",
     "**/*.tsx",
     "**/*.mjs",
+    # External theme pack examples (tokens.css / extra.css) are copied by
+    # users, so the wheel has to ship them next to their theme.json.
+    "**/*.css",
 ]
 deeptutor_cli = ["**/*.md"]
 deeptutor_web = ["**/*", ".next/**/*"]

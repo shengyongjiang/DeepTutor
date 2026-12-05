@@ -3,6 +3,7 @@ import {
   UI_LAYOUT_ATTRIBUTE,
   UI_LAYOUT_STORAGE_KEY,
 } from "@/lib/ui-layout";
+import { THEME_PACK_STYLE_ID } from "@/lib/theme";
 
 /**
  * ThemeScript - Initializes theme from localStorage before React hydration
@@ -12,30 +13,88 @@ import {
  * by Client Components are inert on the client. Rendering it from the server
  * inlines the snippet into the SSR HTML so the browser executes it before
  * hydration.
+ *
+ * External theme packs are handled here too: their CSS is cached in
+ * localStorage, so the first frame can carry both the fallback classes and the
+ * `<style>` element without waiting for the network or hydration.
  */
 export default function ThemeScript() {
   const themeScript = `
     (function() {
+      var root = document.documentElement;
+      var BUILT_IN = ['light', 'dark', 'glass', 'snow'];
+      var META_PREFIX = 'deeptutor.theme-pack-meta:';
+      var CSS_PREFIX = 'deeptutor.theme-pack:';
+      var STYLE_ID = '${THEME_PACK_STYLE_ID}';
+      function clearPackCss() {
+        var existing = document.getElementById(STYLE_ID);
+        if (existing) existing.parentNode.removeChild(existing);
+      }
+      function readJson(key) {
+        try {
+          var raw = localStorage.getItem(key);
+          return raw ? JSON.parse(raw) : null;
+        } catch (e) {
+          return null;
+        }
+      }
       try {
-        const stored = localStorage.getItem('deeptutor-theme');
+        var stored = localStorage.getItem('deeptutor-theme');
+        var meta = null;
+        if (stored && BUILT_IN.indexOf(stored) === -1 && /^[a-z0-9][a-z0-9-]{0,62}$/.test(stored)) {
+          meta = readJson(META_PREFIX + stored);
+          if (
+            !meta ||
+            BUILT_IN.indexOf(meta.based_on) === -1 ||
+            (meta.mode !== 'light' && meta.mode !== 'dark' && meta.mode !== 'both')
+          ) {
+            meta = null;
+          }
+        }
 
-        document.documentElement.classList.remove('dark', 'theme-glass', 'theme-snow');
+        root.classList.remove('dark', 'theme-glass', 'theme-snow');
+        clearPackCss();
 
-        if (stored === 'dark') {
-          document.documentElement.classList.add('dark');
+        if (meta) {
+          // External pack: fall back to the built-in palette it was derived
+          // from until the server-rendered CSS is cached/injected below.
+          var dark =
+            meta.mode === 'dark'
+              ? true
+              : meta.mode === 'light'
+                ? false
+                : window.matchMedia('(prefers-color-scheme: dark)').matches;
+          root.setAttribute('data-theme', stored);
+          if (dark) root.classList.add('dark');
+          if (meta.based_on === 'glass') root.classList.add('theme-glass');
+          if (meta.based_on === 'snow') root.classList.add('theme-snow');
+          var cached = readJson(CSS_PREFIX + stored);
+          if (cached && typeof cached.css === 'string') {
+            var style = document.createElement('style');
+            style.id = STYLE_ID;
+            style.textContent = cached.css;
+            document.head.appendChild(style);
+          }
+        } else if (stored === 'dark') {
+          root.setAttribute('data-theme', 'dark');
+          root.classList.add('dark');
         } else if (stored === 'glass') {
-          document.documentElement.classList.add('dark', 'theme-glass');
+          root.setAttribute('data-theme', 'glass');
+          root.classList.add('dark', 'theme-glass');
         } else if (stored === 'snow') {
-          document.documentElement.classList.add('theme-snow');
+          root.setAttribute('data-theme', 'snow');
+          root.classList.add('theme-snow');
         } else if (stored === 'light') {
-          // already clean
+          root.setAttribute('data-theme', 'light');
         } else {
           // Missing, "system", or unrecognized: paint the OS palette for this
           // load only. Do not freeze it into localStorage.
           if (window.matchMedia('(prefers-color-scheme: dark)').matches) {
-            document.documentElement.classList.add('dark');
+            root.setAttribute('data-theme', 'dark');
+            root.classList.add('dark');
           } else {
-            document.documentElement.classList.add('theme-snow');
+            root.setAttribute('data-theme', 'snow');
+            root.classList.add('theme-snow');
           }
         }
       } catch (e) {

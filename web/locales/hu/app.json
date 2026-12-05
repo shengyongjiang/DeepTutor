@@ -1684,6 +1684,8 @@
   "Off": "Ki",
   "Appearance": "Megjelenés",
   "Pick the colour palette and interface style. Each tile previews the theme it applies.": "Válassza ki a színpalettát és a felület stílusát. Minden csempe az alkalmazott téma előnézetét mutatja.",
+  "External theme packs": "Külső témacsomagok",
+  "Theme packs installed in data/user/settings/themes appear here. Picking one applies it immediately.": "A data/user/settings/themes mappába telepített témacsomagok itt jelennek meg. Kiválasztásuk azonnal érvénybe lép.",
   "Code blocks": "Kódblokkok",
   "Choose how code snippets look across the app. Changes apply immediately to saved and streamed responses.": "Válassza ki, hogyan jelenjenek meg a kódrészletek az alkalmazásban. A módosítások azonnal életbe lépnek a mentett és a streamelt válaszoknál.",
   "Default is a clean pure-white theme with a blue accent. Cream is warm and paper-like with a terracotta accent. Dark keeps Cream's warmth on near-black. Glass adds translucent purple panels on a deep gradient.": "Az Alapértelmezett egy tiszta, hófehér téma kék kiemeléssel. A Krém meleg, papírszerű, terrakotta kiemeléssel. A Sötét a Krém melegét viszi közel fekete háttérre. Az Üveg áttetsző lila paneleket ad egy mély színátmenetre.",

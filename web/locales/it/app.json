@@ -1692,6 +1692,8 @@
   "Off": "Spento",
   "Appearance": "Aspetto",
   "Pick the colour palette and interface style. Each tile previews the theme it applies.": "Scegli la tavolozza dei colori e lo stile dell'interfaccia. Ogni riquadro visualizza in anteprima il tema a cui si applica.",
+  "External theme packs": "Pacchetti di temi esterni",
+  "Theme packs installed in data/user/settings/themes appear here. Picking one applies it immediately.": "I pacchetti installati in data/user/settings/themes compaiono qui. Selezionarne uno lo applica subito.",
   "Code blocks": "Blocchi di codice",
   "Choose how code snippets look across the app. Changes apply immediately to saved and streamed responses.": "Scegli l'aspetto degli snippet di codice nell'app. Le modifiche si applicano immediatamente alle risposte salvate e trasmesse in streaming.",
   "Default is a clean pure-white theme with a blue accent. Cream is warm and paper-like with a terracotta accent. Dark keeps Cream's warmth on near-black. Glass adds translucent purple panels on a deep gradient.": "L'impostazione predefinita è un tema pulito, bianco puro con un accento blu. La crema è calda e simile alla carta con un accento di terracotta. Il buio mantiene il calore del Cream quasi nero. Il vetro aggiunge pannelli viola traslucidi su una sfumatura profonda.",
