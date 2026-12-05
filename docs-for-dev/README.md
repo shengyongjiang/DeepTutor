@@ -67,6 +67,8 @@ installation before deciding to reinstall it.
 - [Scientific research](SCIENTIFIC_RESEARCH.md): paper tools, evidence and MCP
   authorization.
 - [Practice](PRACTICE.md): question imports, review records and scheduling.
+- [Course Map](COURSE_MAP.md): importing one course into a Space, the lecture
+  hub's API and the per-Space course map page.
 - [Video learning](watching-workspace.md) and [voice](VOICE_CONFIGURATION.md):
   Reading media migration, captions, speech adapters and verification.
 - [Answer-quality diagnosis](REASONING_SAFETY_CHECKLIST.md): reproducible

@@ -721,6 +721,8 @@ def _learning_surface_for_path(
     for root, surface in (
         ("/api/reading", "reading"),
         ("/api/courses", "reading"),
+        # A course map is the learner's own copy of a course they are reading.
+        ("/api/course-map", "reading"),
         ("/api/dashboard/learning-library/materials", "reading"),
         ("/api/dashboard/learning-library/reading", "reading"),
         ("/api/books", "books"),

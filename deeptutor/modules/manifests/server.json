@@ -5,7 +5,8 @@
   "requires": [],
   "optional": [],
   "paths": [
-    "deeptutor/api"
+    "deeptutor/api",
+    "deeptutor/services/course_map"
   ],
   "capabilities": {},
   "loops": {},
@@ -109,6 +110,17 @@
       },
       "auth": "learning",
       "order": 634
+    },
+    {
+      "reference": "deeptutor.api.routers.course_map:router",
+      "options": {
+        "prefix": "/api/course-map",
+        "tags": [
+          "course-map"
+        ]
+      },
+      "auth": "learning",
+      "order": 640
     },
     {
       "reference": "deeptutor.api.routers.learning_journal:router",

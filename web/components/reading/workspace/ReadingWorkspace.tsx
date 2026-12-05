@@ -9,6 +9,7 @@ import {
   useParams,
   usePathname,
   useRouter,
+  useSearchParams,
 } from "next/navigation";
 import {
   CircleAlert,
@@ -270,6 +271,41 @@ export function ReadingWorkspacePage() {
   );
 
   const [documentJump, setDocumentJump] = useState<JumpRequest | null>(null);
+  // A link from the Course Map names the document *and* the page it wants:
+  // `?material=<id>&page=N` is how "open slide 37 in Immersive Reading" arrives
+  // here. The jump is queued only once that document is the open one, because
+  // ReaderPane pins a pending jump to the material it was requested for.
+  const search = useSearchParams();
+  const jumpMaterialId = search.get("material") ?? "";
+  const jumpPage = Math.max(0, Math.floor(Number(search.get("page")) || 0));
+  const deepLinkDoneRef = useRef("");
+  useEffect(() => {
+    if (!workspace || !jumpPage) return;
+    const targetId = jumpMaterialId || workspace.active_material_id;
+    const tab = workspace.tabs.find(
+      (row) => row.material.material_id === targetId,
+    );
+    // A material that is not in this collection is not ours to open; leave the
+    // reader where it is rather than navigating away from the page.
+    if (!tab) return;
+    if (workspace.active_material_id !== targetId) {
+      void switchMaterial(tab.material);
+      return;
+    }
+    if (material?.material_id !== targetId) return;
+    const key = `${workspace.workspace_id}:${targetId}:${jumpPage}`;
+    if (deepLinkDoneRef.current === key) return;
+    deepLinkDoneRef.current = key;
+    // Queued rather than set in the effect body: this is a one-shot navigation
+    // for a state the document already owns, not a second render triggered by
+    // the render that noticed the link.
+    window.requestAnimationFrame(() => {
+      setDocumentJump((current) => ({
+        locator: jumpPage,
+        nonce: (current?.nonce ?? 0) + 1,
+      }));
+    });
+  }, [jumpMaterialId, jumpPage, material?.material_id, switchMaterial, workspace]);
   const [pageHeadings, setPageHeadings] = useState<ReaderHeading[]>([]);
   const [activeHeadingId, setActiveHeadingId] = useState<string | null>(null);
   const [headingJump, setHeadingJump] = useState<{

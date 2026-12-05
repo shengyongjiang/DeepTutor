@@ -12,7 +12,7 @@ import {
 
 beforeEach(() => localStorage.clear());
 
-it("new profiles see five primary entries and two folded features", () => {
+it("new profiles see the default features and two folded ones", () => {
   expect(readNavLayout()).toBeNull();
   const resolved = resolveNavLayout(
     PRIMARY_NAV_HREFS,
@@ -24,6 +24,9 @@ it("new profiles see five primary entries and two folded features", () => {
     "/partners",
     "/learning",
     "/space",
+    // The Course Map ships in the default order, but a Space without one never
+    // renders it — see SidebarNav's availability gate.
+    "/course",
     "/calendar",
     "/kanban",
   ]);
