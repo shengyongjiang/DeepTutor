@@ -14,6 +14,7 @@ import {
   ExternalLink,
   GraduationCap,
   MessageSquare,
+  Network,
   NotebookPen,
   RefreshCw,
   Star,
@@ -555,7 +556,21 @@ export function LectureHubPage({ lecture: lectureNumber }: { lecture: number }) 
             </ul>
           </Card>
 
-          <Card title={copy.concepts}>
+          <Card
+            title={copy.concepts}
+            action={
+              lecture.concepts.length ? (
+                <Link
+                  href={scopedUrl("/course/concepts")}
+                  className="inline-flex items-center gap-1 text-[11px] text-[var(--muted-foreground)] hover:text-[var(--foreground)]"
+                >
+                  <Network size={11} />
+                  {copy.openConceptGraph}
+                  <ArrowRight size={11} />
+                </Link>
+              ) : null
+            }
+          >
             {lecture.concepts.length === 0 ? (
               <p className="text-xs text-[var(--muted-foreground)]">{copy.missing}</p>
             ) : (
@@ -574,6 +589,8 @@ export function LectureHubPage({ lecture: lectureNumber }: { lecture: number }) 
                         : deckLink
                     }
                     jumpLabel={copy.conceptJump}
+                    graphHref={scopedUrl(`/course/concepts?focus=${encodeURIComponent(concept.id)}`)}
+                    graphLabel={copy.graphFocus}
                   />
                 ))}
               </ul>
@@ -726,12 +743,16 @@ function ConceptRow({
   onToggle,
   jump,
   jumpLabel,
+  graphHref,
+  graphLabel,
 }: {
   concept: CourseConcept;
   open: boolean;
   onToggle: () => void;
   jump: string;
   jumpLabel: string;
+  graphHref: string;
+  graphLabel: string;
 }) {
   return (
     <li className="rounded-lg border border-[var(--border)]">
@@ -760,6 +781,14 @@ function ConceptRow({
             <p className="mb-1 font-medium text-[var(--foreground)]">{concept.name}</p>
           ) : null}
           <p className="whitespace-pre-line">{concept.definition || concept.name}</p>
+          {graphHref ? (
+            <Link
+              href={graphHref}
+              className="mt-1.5 inline-flex items-center gap-1 text-[var(--foreground)] hover:underline"
+            >
+              <Network size={10} /> {graphLabel}
+            </Link>
+          ) : null}
           {jump ? (
             <a
               href={jump}

@@ -15,6 +15,7 @@ from __future__ import annotations
 import importlib.util
 import json
 from pathlib import Path
+import sqlite3
 import sys
 
 import pytest
@@ -150,15 +151,35 @@ COURSE = {
             "quizCount": 6,
         }
     ],
+    "clusters": {
+        "base": {"zh": "基础", "en": "Foundations", "color": "#6ea8fe"},
+        "cap": {"zh": "能力", "en": "Capabilities", "color": "#4dd4ac"},
+    },
     "concepts": [
         {
             "id": "agent-loop",
             "zh": "智能体循环",
             "en": "Agent Loop",
+            "cluster": "base",
+            "clusterZh": "基础",
             "lecture": 1,
             "def": "观察→行动。",
+            "why": "后面每一讲都在补它的某一段。",
+            "pre": [],
+            "vs": ["tool-use"],
             "pages": [{"p": 15, "score": 6}, {"p": 14, "score": 5}],
-        }
+        },
+        {
+            "id": "tool-use",
+            "zh": "工具调用",
+            "en": "Tool Use",
+            "cluster": "cap",
+            "lecture": 2,
+            "def": "调用外部能力。",
+            "why": "循环里最危险的一段。",
+            "pre": ["agent-loop"],
+            "vs": ["agent-loop", "ghost"],
+        },
     ],
     "quiz": [{"id": "q1", "lecture": 1}, {"id": "q2", "lecture": 1}],
 }
@@ -325,3 +346,220 @@ def test_a_bundle_without_the_payload_fails_loudly(tmp_path: Path) -> None:
 
     with pytest.raises(ValueError):
         importer.load_course_bundle(broken)
+
+
+# --------------------------------------------------------------------------- #
+# concept graph
+# --------------------------------------------------------------------------- #
+
+
+def test_clusters_keep_the_declaration_order_and_their_colours() -> None:
+    built = build()
+
+    assert list(built["clusters"]) == ["base", "cap"]
+    assert built["clusters"]["base"] == {
+        "zh": "基础",
+        "en": "Foundations",
+        "color": "#6ea8fe",
+        "order": 0,
+    }
+    assert built["clusters"]["cap"]["order"] == 1
+
+
+def test_an_explicit_cluster_order_wins() -> None:
+    course = json.loads(json.dumps(COURSE))
+    course["clusters"]["base"]["order"] = 5
+
+    built = importer.build_course_map(
+        "demo", course, importer.Matching(), Path("/src"), Path("/src-root"), "", {}
+    )
+
+    assert {key: row["order"] for key, row in built["clusters"].items()} == {
+        "base": 5,
+        "cap": 1,
+    }
+
+
+def test_concepts_carry_both_edge_kinds_and_their_slide_pages() -> None:
+    concepts = {row["id"]: row for row in build()["concepts"]}
+
+    agent = concepts["agent-loop"]
+    assert agent["cluster"] == "base"
+    assert agent["cluster_zh"] == "基础"
+    assert agent["lecture"] == 1
+    # Ranked page rows flatten to plain page numbers, best match first.
+    assert agent["pages"] == [15, 14]
+    assert agent["why"] == "后面每一讲都在补它的某一段。"
+    assert agent["vs"] == ["tool-use"]
+    assert agent["pre"] == []
+
+    tool = concepts["tool-use"]
+    # The band's own name is the fallback when the concept does not repeat it.
+    assert tool["cluster_zh"] == "能力"
+    assert tool["pre"] == ["agent-loop"]
+    assert tool["pages"] == []
+
+
+def test_lecture_concepts_keep_their_first_page_and_edges() -> None:
+    concept = build()["lectures"][0]["concepts"][0]
+
+    assert concept["page"] == 15
+    assert concept["pages"] == [15, 14]
+    assert concept["cluster"] == "base"
+    assert concept["vs"] == ["tool-use"]
+
+
+def test_graph_edges_are_deduplicated_the_way_the_api_counts_them() -> None:
+    built = build()
+
+    assert importer.graph_edges(built) == (1, 1)
+
+    built["concepts"][0]["pre"] = ["tool-use"]
+    built["concepts"][1]["pre"] = ["agent-loop"]
+    # Both ends name the same confusable pair, and only one edge may be drawn.
+    assert importer.graph_edges(built) == (2, 1)
+
+
+def test_sync_levels_seed_concept_mastery_with_bounds() -> None:
+    course = {"concepts": [{"id": "agent-loop"}, {"id": "tool-use"}], "lectures": [], "quiz": []}
+    personal = {
+        "concepts": {
+            "agent-loop": {"level": 2, "due": 1},
+            "tool-use": {"level": 7},
+            "ghost": {"level": 1},
+            "other": {"level": True},
+        }
+    }
+
+    progress = importer.build_progress(course, personal)
+
+    # Only concepts the course has, only levels on the 0..3 ladder.
+    assert set(progress["concepts"]) == {"agent-loop"}
+    assert progress["concepts"]["agent-loop"]["level"] == 2
+    assert progress["concepts"]["agent-loop"]["updated_at"]
+
+
+def test_concept_levels_keep_zero_and_ignore_missing_rows() -> None:
+    course = {"concepts": [{"id": "agent-loop"}], "lectures": [], "quiz": []}
+
+    progress = importer.build_progress(course, {"concepts": {"agent-loop": {"level": 0}}})
+
+    assert progress["concepts"]["agent-loop"]["level"] == 0
+    assert importer.build_progress(course, {})["concepts"] == {}
+
+
+def _space_catalog(data_root: Path) -> Path:
+    """A data root whose only Space is the one DEMO 101 belongs to."""
+    catalog = data_root / "user" / ".runtime" / "workspaces.sqlite3"
+    catalog.parent.mkdir(parents=True, exist_ok=True)
+    connection = sqlite3.connect(catalog)
+    try:
+        connection.execute("create table workspaces (id text primary key, payload text)")
+        connection.execute(
+            "insert into workspaces values (?, ?)",
+            (
+                "ws_demo",
+                json.dumps(
+                    {
+                        "path": "/app/data/user/workspaces/ws_demo",
+                        "kind": "workspace",
+                        "display_name": "DEMO 101 · Agents",
+                    }
+                ),
+            ),
+        )
+        connection.commit()
+    finally:
+        connection.close()
+    workspace = data_root / "user" / "workspaces" / "ws_demo"
+    (workspace / ".deeptutor" / "data" / "user" / "workspace").mkdir(parents=True)
+    return workspace
+
+
+def test_dry_run_reports_the_concept_graph_and_writes_nothing(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    source = tmp_path / "viewer" / "data"
+    source.mkdir(parents=True)
+    (source / "demo.js").write_text(
+        'window.SH_COURSE_DATA["demo"] = ' + json.dumps(COURSE) + ";\n", encoding="utf-8"
+    )
+    data_root = tmp_path / "data"
+    workspace = _space_catalog(data_root)
+    sync = tmp_path / "sync.json"
+    sync.write_text(
+        json.dumps({"courses": {"demo": {"concepts": {"agent-loop": {"level": 2}}}}}),
+        encoding="utf-8",
+    )
+
+    code = importer.main(
+        [
+            "--source-dir",
+            str(source),
+            "--data-root",
+            str(data_root),
+            "--sync-file",
+            str(sync),
+            "--dry-run",
+        ]
+    )
+
+    out = capsys.readouterr().out
+    assert code == 0
+    assert "preEdges" in out
+    assert "vsEdges" in out
+    assert "syncedLevels" in out
+    assert "concept graph: 2 clusters · 2 concepts · 1 pre edges · 1 vs edges" in out
+    assert not (workspace / ".deeptutor" / "data" / "user" / "workspace" / "courses").exists()
+
+
+def test_apply_writes_the_graph_and_seeds_mastery_once(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    source = tmp_path / "viewer" / "data"
+    source.mkdir(parents=True)
+    (source / "demo.js").write_text(
+        'window.SH_COURSE_DATA["demo"] = ' + json.dumps(COURSE) + ";\n", encoding="utf-8"
+    )
+    data_root = tmp_path / "data"
+    _space_catalog(data_root)
+    sync = tmp_path / "sync.json"
+    sync.write_text(
+        json.dumps({"courses": {"demo": {"concepts": {"agent-loop": {"level": 3, "due": 1}}}}}),
+        encoding="utf-8",
+    )
+    courses = data_root / "user" / "workspaces" / "ws_demo" / ".deeptutor" / "data" / "user"
+    courses = courses / "workspace" / "courses"
+    argv = [
+        "--source-dir",
+        str(source),
+        "--data-root",
+        str(data_root),
+        "--sync-file",
+        str(sync),
+        "--apply",
+    ]
+
+    assert importer.main(argv) == 0
+    capsys.readouterr()
+    course_map = json.loads((courses / "course_map.json").read_text(encoding="utf-8"))
+    progress = json.loads((courses / "course_progress.json").read_text(encoding="utf-8"))
+
+    assert list(course_map["clusters"]) == ["base", "cap"]
+    assert [row["id"] for row in course_map["concepts"]] == ["agent-loop", "tool-use"]
+    assert progress["concepts"] == {
+        "agent-loop": {**progress["concepts"]["agent-loop"], "level": 3}
+    }
+
+    # A second run must not overwrite the learner's own levels.
+    progress["concepts"]["agent-loop"]["level"] = 1
+    (courses / "course_progress.json").write_text(json.dumps(progress), encoding="utf-8")
+    assert importer.main(argv) == 0
+    capsys.readouterr()
+    kept = json.loads((courses / "course_progress.json").read_text(encoding="utf-8"))
+    assert kept["concepts"]["agent-loop"]["level"] == 1
+
+    # Unless the operator asks for the snapshot to be restored.
+    assert importer.main([*argv, "--overwrite-progress"]) == 0
+    restored = json.loads((courses / "course_progress.json").read_text(encoding="utf-8"))
+    assert restored["concepts"]["agent-loop"]["level"] == 3

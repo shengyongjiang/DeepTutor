@@ -17,6 +17,9 @@ import type { Capability } from '@/lib/capability-routes'
 /** The Course Map page; the only entry that depends on the Space's own data. */
 export const COURSE_MAP_HOME = '/course'
 
+/** The concept graph of that same course: a second view, not a second feature. */
+export const COURSE_CONCEPTS_HOME = '/course/concepts'
+
 export interface NavEntry {
   href: string
   label: string

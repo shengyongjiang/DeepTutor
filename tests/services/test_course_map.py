@@ -28,11 +28,14 @@ pytest.importorskip("fastapi")
 
 from deeptutor.api.routers import course_map as course_map_router
 from deeptutor.services.course_map import (
+    ConceptProgressUpdate,
     CourseMap,
     CourseMapStore,
     CourseProgress,
     LectureProgressUpdate,
     PaperProgressUpdate,
+    cluster_rows,
+    concept_graph,
     course_map_dir,
     course_progress_path,
     progress_stats,
@@ -68,6 +71,8 @@ COURSE: dict[str, Any] = {
                 "pages": 39,
                 "path": "",
                 "url": "https://example.test/slides/01.pdf",
+                "reading_workspace_id": "rw_demo_1",
+                "reading_material_id": "material_demo_1",
                 "outline": [{"p": 1, "section": "", "title": "What Are Agents?"}],
             },
             "readings": [
@@ -119,6 +124,49 @@ COURSE: dict[str, Any] = {
             "date": "2026-09-15",
             "slides": {"pages": 20, "path": ""},
             "readings": [],
+        },
+    ],
+    "clusters": {
+        "base": {"zh": "基础", "en": "Foundations", "color": "#6ea8fe"},
+        "cap": {"zh": "能力", "en": "Capabilities", "color": "#4dd4ac"},
+    },
+    "concepts": [
+        {
+            "id": "agent-loop",
+            "zh": "智能体循环",
+            "en": "Agent Loop",
+            "cluster": "base",
+            "cluster_zh": "基础",
+            "lecture": 1,
+            "pages": [3, 4],
+            "definition": "观察→行动。",
+            "why": "后面每一讲都在补它的某一段。",
+            "pre": [],
+            "vs": ["tool-use"],
+        },
+        {
+            "id": "tool-use",
+            "zh": "工具调用",
+            "en": "Tool Use",
+            "cluster": "cap",
+            "lecture": 2,
+            # The source bundle stores ranked rows; both shapes must read.
+            "pages": [{"p": 7, "score": 4}],
+            "definition": "调用外部能力。",
+            "why": "循环里最危险的一段。",
+            "pre": ["agent-loop"],
+            "vs": ["agent-loop", "ghost"],
+        },
+        {
+            "id": "planner",
+            "zh": "规划",
+            "en": "Planner",
+            "cluster": "cap",
+            "lecture": 3,
+            "pages": [9],
+            "definition": "先想再做。",
+            "why": "长任务的地图。",
+            "pre": ["tool-use", "ghost"],
         },
     ],
 }
@@ -368,3 +416,240 @@ def test_slides_pdf_is_served_only_from_the_importer_roots(
     traversal["lectures"][0]["slides"]["path"] = str(root / ".." / "elsewhere.pdf")
     write_map(store, traversal)
     assert client.get("/api/course-map/lectures/1/pdf").status_code == 404
+
+
+# --------------------------------------------------------------------------- #
+# concept graph
+# --------------------------------------------------------------------------- #
+
+
+def concept_by_id(body: dict[str, Any], concept_id: str) -> dict[str, Any]:
+    return next(row for row in body["concepts"] if row["id"] == concept_id)
+
+
+def test_concept_graph_without_an_import_reports_unconfigured(client: TestClient) -> None:
+    response = client.get("/api/course-map/concepts")
+
+    assert response.status_code == 200
+    assert response.json() == {"configured": False}
+
+
+def test_concept_graph_orders_bands_and_concepts(store: CourseMapStore, client: TestClient) -> None:
+    write_map(store)
+
+    body = client.get("/api/course-map/concepts").json()
+
+    assert body["configured"] is True
+    assert body["course"]["name"] == "DEMO 101"
+    # Declared order, with the colour the course chose.
+    assert body["clusters"][0] == {
+        "id": "base",
+        "zh": "基础",
+        "en": "Foundations",
+        "color": "#6ea8fe",
+        "order": 0,
+    }
+    assert [row["id"] for row in body["clusters"]] == ["base", "cap"]
+    # Bands first, then lecture order inside a band.
+    assert [row["id"] for row in body["concepts"]] == ["agent-loop", "tool-use", "planner"]
+    assert [row["level"] for row in body["concepts"]] == [0, 0, 0]
+    assert body["stats"] == {"total": 3, "levels": [3, 0, 0, 0], "pre_edges": 2, "vs_edges": 1}
+
+
+def test_concept_graph_dedupes_confusable_pairs_and_drops_dangling_ids(
+    store: CourseMapStore, client: TestClient
+) -> None:
+    write_map(store)
+
+    body = client.get("/api/course-map/concepts").json()
+
+    edges = body["edges"]
+    assert [row for row in edges if row["kind"] == "vs"] == [
+        {"source": "agent-loop", "target": "tool-use", "kind": "vs"}
+    ]
+    assert {(row["source"], row["target"]) for row in edges if row["kind"] == "pre"} == {
+        ("agent-loop", "tool-use"),
+        ("tool-use", "planner"),
+    }
+    # A confusable id the course does not have is a typo in the source bundle,
+    # not a chip the drawer could open.
+    assert concept_by_id(body, "tool-use")["vs"] == ["agent-loop"]
+    assert concept_by_id(body, "planner")["pre"] == ["tool-use"]
+
+
+def test_concept_graph_enriches_each_concept_from_its_lecture(
+    store: CourseMapStore, client: TestClient
+) -> None:
+    write_map(store)
+    store.update_lecture(2, LectureProgressUpdate(status="blocked"))
+
+    body = client.get("/api/course-map/concepts").json()
+
+    first = concept_by_id(body, "agent-loop")
+    assert first["lecture"] == 1
+    assert first["lecture_title"] == "课程概览"
+    assert first["lecture_status"] == "new"
+    assert first["mastery_topic_id"] == "topic_demo_1"
+    # Immersive Reading is the primary jump; this names the deck for the
+    # secondary "original PDF" action.
+    assert first["reading_workspace_id"] == "rw_demo_1"
+    assert first["reading_material_id"] == "material_demo_1"
+    assert first["has_raw_pdf"] is False
+    assert first["pages"] == [3, 4]
+    assert first["why"] == "后面每一讲都在补它的某一段。"
+
+    tool = concept_by_id(body, "tool-use")
+    assert tool["lecture_status"] == "blocked"
+    # A cluster with no per-concept label falls back to its band's name, and
+    # ranked page rows flatten to plain page numbers.
+    assert tool["cluster_zh"] == "能力"
+    assert tool["pages"] == [7]
+
+
+def test_concept_graph_offers_the_raw_pdf_only_when_it_is_reachable(
+    store: CourseMapStore, client: TestClient, tmp_path: Path
+) -> None:
+    root = tmp_path / "source"
+    root.mkdir()
+    deck = root / "L01.pdf"
+    deck.write_bytes(b"%PDF-1.4 demo")
+    document = json.loads(json.dumps(COURSE))
+    document["source_roots"] = [str(root)]
+    document["lectures"][0]["slides"]["path"] = str(deck)
+    write_map(store, document)
+
+    body = client.get("/api/course-map/concepts").json()
+
+    assert concept_by_id(body, "agent-loop")["has_raw_pdf"] is True
+    # A concept on a lecture with no deck recorded cannot offer the fallback.
+    assert concept_by_id(body, "tool-use")["has_raw_pdf"] is False
+
+
+def test_concept_graph_falls_back_to_the_per_lecture_rows(
+    store: CourseMapStore, client: TestClient
+) -> None:
+    old = json.loads(json.dumps(COURSE))
+    old.pop("clusters")
+    old.pop("concepts")
+    write_map(store, old)
+
+    body = client.get("/api/course-map/concepts").json()
+
+    # A map written before the graph existed still draws something.
+    assert [row["id"] for row in body["concepts"]] == ["agent-loop"]
+    concept = body["concepts"][0]
+    assert concept["lecture"] == 1
+    assert concept["pages"] == [3]
+    assert concept["level"] == 0
+    assert body["edges"] == []
+    assert body["clusters"] == []
+
+
+def test_cluster_order_follows_the_declared_order() -> None:
+    document = json.loads(json.dumps(COURSE))
+    document["clusters"] = {
+        "cap": {"zh": "能力", "order": 0},
+        "base": {"zh": "基础", "order": 1},
+        "extra": {"zh": "未使用"},
+    }
+    course = CourseMap.model_validate(document)
+    concepts = [row for row in course.concepts]
+
+    rows = cluster_rows(course, concepts)
+
+    assert [row["id"] for row in rows] == ["cap", "base", "extra"]
+    assert [row["order"] for row in rows] == [0, 1, 2]
+
+
+def test_concept_levels_merge_into_the_graph(store: CourseMapStore) -> None:
+    write_map(store)
+    store.update_concept("tool-use", ConceptProgressUpdate(level=2))
+
+    progress = store.progress()
+    body = concept_graph(CourseMap.model_validate(COURSE), progress)
+
+    assert concept_by_id(body, "tool-use")["level"] == 2
+    assert body["stats"]["levels"] == [2, 0, 1, 0]
+
+
+# --------------------------------------------------------------------------- #
+# concept progress route
+# --------------------------------------------------------------------------- #
+
+
+def test_patch_concept_progress_merges_and_returns_the_new_stats(
+    store: CourseMapStore, client: TestClient
+) -> None:
+    write_map(store)
+    store.update_lecture(1, LectureProgressUpdate(status="doing", watched=True))
+
+    response = client.patch("/api/course-map/concepts/tool-use/progress", json={"level": 2})
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["concept"]["id"] == "tool-use"
+    assert body["concept"]["level"] == 2
+    assert body["progress"] == {"level": 2, "updated_at": body["progress"]["updated_at"]}
+    assert body["stats"] == {"total": 3, "levels": [2, 0, 1, 0], "pre_edges": 2, "vs_edges": 1}
+
+    saved = json.loads(course_progress_path().read_text(encoding="utf-8"))
+    assert saved["concepts"]["tool-use"]["level"] == 2
+    # The lecture's own progress and the schema survive a concept write.
+    assert saved["lectures"]["1"]["status"] == "doing"
+    assert saved["lectures"]["1"]["watched"] is True
+    assert saved["schema_version"] == 1
+
+
+def test_patch_concept_progress_keeps_the_other_concepts(
+    store: CourseMapStore, client: TestClient
+) -> None:
+    write_map(store)
+    client.patch("/api/course-map/concepts/agent-loop/progress", json={"level": 3})
+    client.patch("/api/course-map/concepts/tool-use/progress", json={"level": 0})
+
+    saved = json.loads(course_progress_path().read_text(encoding="utf-8"))
+    assert saved["concepts"]["agent-loop"]["level"] == 3
+    assert saved["concepts"]["tool-use"]["level"] == 0
+
+
+def test_patch_concept_progress_refuses_unknown_concepts_and_bad_levels(
+    store: CourseMapStore, client: TestClient
+) -> None:
+    write_map(store)
+
+    assert (
+        client.patch("/api/course-map/concepts/nope/progress", json={"level": 1}).status_code == 404
+    )
+    assert (
+        client.patch("/api/course-map/concepts/tool-use/progress", json={"level": 4}).status_code
+        == 422
+    )
+    assert (
+        client.patch("/api/course-map/concepts/tool-use/progress", json={"level": -1}).status_code
+        == 422
+    )
+    assert client.patch("/api/course-map/concepts/tool-use/progress", json={}).status_code == 422
+    # A rejected write leaves no half-written progress document behind.
+    assert not course_progress_path().exists()
+
+
+def test_patch_concept_progress_without_a_course_is_404(client: TestClient) -> None:
+    response = client.patch("/api/course-map/concepts/tool-use/progress", json={"level": 1})
+
+    assert response.status_code == 404
+
+
+def test_a_foreign_concept_level_costs_only_that_level(store: CourseMapStore) -> None:
+    write_map(store)
+    store.update_lecture(1, LectureProgressUpdate(status="done"))
+    # A file written by a client with a longer ladder must not make the whole
+    # progress document unreadable — that would look like the learner's week
+    # of lecture progress had vanished.
+    document = json.loads(course_progress_path().read_text(encoding="utf-8"))
+    document["concepts"] = {"agent-loop": {"level": 9, "updated_at": "x"}}
+    course_progress_path().write_text(json.dumps(document), encoding="utf-8")
+
+    progress = store.progress()
+
+    assert progress.lectures["1"].status == "done"
+    assert progress.concepts["agent-loop"].level == 3

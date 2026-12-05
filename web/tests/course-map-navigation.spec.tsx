@@ -109,4 +109,7 @@ it('finds the Course Map from the command palette in a course Space', () => {
   render(palette(true))
   const option = screen.getByRole('option', { name: /Course Map/ })
   expect(option).toBeInTheDocument()
+  // The concept graph is the same feature's second view, so the palette offers
+  // both in a Space that has a course.
+  expect(screen.getByRole('option', { name: /Concept Graph/ })).toBeInTheDocument()
 })

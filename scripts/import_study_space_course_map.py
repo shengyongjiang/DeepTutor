@@ -346,16 +346,98 @@ class Matching:
     notebook: str = ""
 
 
+def concept_pages(concept: dict[str, Any]) -> list[int]:
+    """The slide pages a concept is anchored to, in the order the source ranked them."""
+    out: list[int] = []
+    for row in concept.get("pages") or []:
+        page = row.get("p") if isinstance(row, dict) else row
+        if isinstance(page, bool) or not isinstance(page, int) or page <= 0:
+            continue
+        if page not in out:
+            out.append(page)
+    return out
+
+
 def concept_payload(concept: dict[str, Any], lecture: int) -> dict[str, Any]:
-    pages = [row for row in (concept.get("pages") or []) if isinstance(row, dict)]
-    page = int(pages[0].get("p") or 0) if pages and concept.get("lecture") == lecture else 0
+    pages = concept_pages(concept) if concept.get("lecture") == lecture else []
     return {
         "id": str(concept.get("id") or ""),
         "name": str(concept.get("en") or ""),
         "zh": str(concept.get("zh") or ""),
         "definition": str(concept.get("def") or concept.get("definition") or ""),
-        "page": page,
+        "page": pages[0] if pages else 0,
+        "pages": pages,
+        "cluster": str(concept.get("cluster") or ""),
+        "cluster_zh": str(concept.get("clusterZh") or ""),
+        "why": str(concept.get("why") or ""),
+        "pre": [str(row) for row in (concept.get("pre") or []) if str(row)],
+        "vs": [str(row) for row in (concept.get("vs") or []) if str(row)],
     }
+
+
+def cluster_rows(course: dict[str, Any]) -> dict[str, Any]:
+    """Cluster bands, in the order the course declares them.
+
+    The bundle's object order *is* the band order (foundations first); an
+    explicit ``order`` wins so a course can say so itself.
+    """
+    out: dict[str, Any] = {}
+    for index, (key, row) in enumerate((course.get("clusters") or {}).items()):
+        if not isinstance(row, dict):
+            continue
+        order = row.get("order")
+        out[str(key)] = {
+            "zh": str(row.get("zh") or key),
+            "en": str(row.get("en") or ""),
+            "color": str(row.get("color") or ""),
+            "order": order if isinstance(order, int) and not isinstance(order, bool) else index,
+        }
+    return out
+
+
+def concept_rows(course: dict[str, Any]) -> list[dict[str, Any]]:
+    """Every concept the graph draws, with both edge kinds and its slide pages."""
+    clusters = course.get("clusters") or {}
+    rows: list[dict[str, Any]] = []
+    for row in course.get("concepts") or []:
+        if not isinstance(row, dict) or not row.get("id"):
+            continue
+        cluster = str(row.get("cluster") or "")
+        declared = clusters.get(cluster) if isinstance(clusters.get(cluster), dict) else {}
+        rows.append(
+            {
+                "id": str(row.get("id")),
+                "zh": str(row.get("zh") or row.get("en") or ""),
+                "en": str(row.get("en") or ""),
+                "cluster": cluster,
+                # The source repeats the band name on every concept; the
+                # cluster's own name is the fallback so the two cannot drift.
+                "cluster_zh": str(row.get("clusterZh") or declared.get("zh") or ""),
+                "lecture": int(row.get("lecture") or 0),
+                "pages": concept_pages(row),
+                "definition": str(row.get("def") or row.get("definition") or ""),
+                "why": str(row.get("why") or ""),
+                "pre": [str(item) for item in (row.get("pre") or []) if str(item)],
+                "vs": [str(item) for item in (row.get("vs") or []) if str(item)],
+            }
+        )
+    return rows
+
+
+def graph_edges(course_map: dict[str, Any]) -> tuple[int, int]:
+    """Unique prerequisite edges and unique confusable pairs, as the API counts them."""
+    ids = {str(row.get("id")) for row in course_map.get("concepts") or []}
+    pre: set[tuple[str, str]] = set()
+    vs: set[tuple[str, str]] = set()
+    for row in course_map.get("concepts") or []:
+        concept_id = str(row.get("id"))
+        for prereq in row.get("pre") or []:
+            if str(prereq) in ids and str(prereq) != concept_id:
+                pre.add((str(prereq), concept_id))
+        for other in row.get("vs") or []:
+            if str(other) in ids and str(other) != concept_id:
+                vs.add((min(concept_id, str(other)), max(concept_id, str(other))))
+    return len(pre), len(vs)
 
 
 def slide_plan(
@@ -510,6 +592,8 @@ def build_course_map(
         "source_dir": str(source_dir),
         "source_roots": [container_courses_dir] if container_courses_dir else [],
         "modules": modules,
+        "clusters": cluster_rows(course),
+        "concepts": concept_rows(course),
         "lectures": lectures,
     }
 
@@ -580,7 +664,31 @@ def build_progress(course: dict[str, Any], personal: dict[str, Any]) -> dict[str
         "updated_at": now_iso(),
         "lectures": dict(sorted(lectures.items(), key=lambda item: int(item[0]))),
         "papers": dict(sorted(papers.items())),
+        "concepts": concept_levels(course, personal),
     }
+
+
+def concept_levels(course: dict[str, Any], personal: dict[str, Any]) -> dict[str, Any]:
+    """Concept mastery from the sync snapshot, keyed by the concept's own id.
+
+    Only concepts the course actually has, and only a level on the 0..3
+    ladder: a four-level state from a newer client must not silently become
+    "能用" on this one.
+    """
+    known = {
+        str(row.get("id"))
+        for row in (course.get("concepts") or [])
+        if isinstance(row, dict) and row.get("id")
+    }
+    out: dict[str, Any] = {}
+    for key, row in (personal.get("concepts") or {}).items():
+        if not isinstance(row, dict) or str(key) not in known:
+            continue
+        level = row.get("level")
+        if isinstance(level, bool) or not isinstance(level, int) or not 0 <= level <= 3:
+            continue
+        out[str(key)] = {"level": level, "updated_at": now_iso()}
+    return dict(sorted(out.items()))
 
 
 # --------------------------------------------------------------------------- #
@@ -610,6 +718,11 @@ class Row:
     reading_matched: int = 0
     practice: int = 0
     notebook: str = "—"
+    clusters: int = 0
+    concepts: int = 0
+    pre_edges: int = 0
+    vs_edges: int = 0
+    synced_levels: int = 0
     note: str = ""
 
 
@@ -629,15 +742,25 @@ HEADERS = [
     ("notebook", 8),
 ]
 
+CONCEPT_HEADERS = [
+    ("course", 27),
+    ("space", 40),
+    ("clusters", 8),
+    ("concepts", 8),
+    ("preEdges", 8),
+    ("vsEdges", 7),
+    ("syncedLevels", 12),
+]
 
-def print_table(rows: list[Row]) -> None:
+
+def print_table(rows: list[Row], headers: list[tuple[str, int]] = HEADERS) -> None:
     def line(values: Iterable[str], width: int) -> str:
         return " ".join(
-            value.ljust(size)[:size] for value, (_, size) in zip(values, HEADERS)
+            value.ljust(size)[:size] for value, (_, size) in zip(values, headers)
         ).rstrip()
 
-    print(line([label for label, _ in HEADERS], 0))
-    print(line(["-" * size for _, size in HEADERS], 0))
+    print(line([label for label, _ in headers], 0))
+    print(line(["-" * size for _, size in headers], 0))
     for row in rows:
         print(
             line(
@@ -657,6 +780,30 @@ def print_table(rows: list[Row]) -> None:
                     row.notebook or "—",
                 ],
                 0,
+            )
+        )
+
+
+def print_concept_table(rows: list[Row]) -> None:
+    def line(values: Iterable[str]) -> str:
+        return " ".join(
+            value.ljust(size)[:size] for value, (_, size) in zip(values, CONCEPT_HEADERS)
+        ).rstrip()
+
+    print(line([label for label, _ in CONCEPT_HEADERS]))
+    print(line(["-" * size for _, size in CONCEPT_HEADERS]))
+    for row in rows:
+        print(
+            line(
+                [
+                    row.slug,
+                    row.name,
+                    str(row.clusters),
+                    str(row.concepts),
+                    str(row.pre_edges),
+                    str(row.vs_edges),
+                    str(row.synced_levels),
+                ]
             )
         )
 
@@ -799,10 +946,14 @@ def main(argv: list[str] | None = None) -> int:
             reading_matched=readings_matched,
             practice=len(matching.practice),
             notebook=matching.notebook,
+            clusters=len(course_map["clusters"]),
+            concepts=len(course_map["concepts"]),
         )
+        row.pre_edges, row.vs_edges = graph_edges(course_map)
         rows.append(row)
 
         progress = build_progress(course, (personal.get("courses") or {}).get(slug) or {})
+        row.synced_levels = len(progress["concepts"])
         course_progress_path = space.courses_dir / "course_progress.json"
         if not apply_changes:
             continue
@@ -837,6 +988,15 @@ def main(argv: list[str] | None = None) -> int:
         f"{total_pages} slide pages · {sum(row.slide_pdfs for row in rows)} slide PDFs · "
         f"{sum(row.mastery for row in rows)} mastery topics · "
         f"{matched_readings}/{total_readings} readings openable in Immersive Reading"
+    )
+    print()
+    print_concept_table(rows)
+    print(
+        f"concept graph: {sum(row.clusters for row in rows)} clusters · "
+        f"{sum(row.concepts for row in rows)} concepts · "
+        f"{sum(row.pre_edges for row in rows)} pre edges · "
+        f"{sum(row.vs_edges for row in rows)} vs edges · "
+        f"{sum(row.synced_levels for row in rows)} mastery levels seeded"
     )
     for row in rows:
         if row.note:

@@ -79,6 +79,47 @@ export interface CourseMapCopy {
   saved: string;
   rating: string;
   clearRating: string;
+  // -- concept graph (`/course/concepts`) ------------------------------------ //
+  conceptGraph: string;
+  courseMapTab: string;
+  lectureCountTab: string;
+  conceptCountTab: string;
+  conceptSubtitle: string;
+  conceptEmpty: string;
+  conceptEmptyHint: string;
+  levels: [string, string, string, string];
+  levelHints: [string, string, string, string];
+  levelHeading: string;
+  filterAllClusters: string;
+  filterBlocked: string;
+  searchConcepts: string;
+  viewGraph: string;
+  viewList: string;
+  clearFilters: string;
+  legendPre: string;
+  legendVs: string;
+  legendBlocked: string;
+  zoomIn: string;
+  zoomOut: string;
+  zoomReset: string;
+  selectionHint: string;
+  definition: string;
+  why: string;
+  jumpPages: string;
+  prerequisites: string;
+  contrasts: string;
+  unlockedConcepts: string;
+  aiExplain: string;
+  aiContrast: string;
+  aiGuidedLecture: string;
+  noMasteryTopic: string;
+  conceptSearch: string;
+  conceptLevelFilter: string;
+  conceptTable: string;
+  conceptMissingPage: string;
+  saving: string;
+  graphFocus: string;
+  openConceptGraph: string;
 }
 
 const en: CourseMapCopy = {
@@ -158,6 +199,53 @@ const en: CourseMapCopy = {
   saved: "Saved",
   rating: "Rating",
   clearRating: "Clear rating",
+  conceptGraph: "Concept Graph",
+  courseMapTab: "Course map",
+  lectureCountTab: "{{count}} lectures",
+  conceptCountTab: "{{count}} concepts",
+  conceptSubtitle:
+    "{{concepts}} concepts in {{clusters}} clusters · solid lines are prerequisites, dashed lines are easily confused pairs",
+  conceptEmpty: "This course has no concept graph yet.",
+  conceptEmptyHint:
+    "Re-run scripts/import_study_space_course_map.py to import the clusters and concepts.",
+  levels: ["Not started", "Seen it", "Can explain", "Can use it"],
+  levelHints: [
+    "Never looked at it, or forgot it",
+    "Read it, but cannot put it into words",
+    "Can walk someone through it",
+    "Can solve problems with it, or use it in a project",
+  ],
+  levelHeading: "My mastery",
+  filterAllClusters: "All",
+  filterBlocked: "Weak spots & blocked lectures",
+  searchConcepts: "Filter concepts…",
+  viewGraph: "Graph",
+  viewList: "List",
+  clearFilters: "Clear filters",
+  legendPre: "Prerequisite",
+  legendVs: "Easily confused",
+  legendBlocked: "Blocked lecture",
+  zoomIn: "Zoom in",
+  zoomOut: "Zoom out",
+  zoomReset: "Fit to width",
+  selectionHint: "Pick a concept to see why it exists, where it lives, and what it contrasts with.",
+  definition: "Definition",
+  why: "Why it gets its own card",
+  jumpPages: "Slide pages",
+  prerequisites: "Prerequisites",
+  contrasts: "Easily confused with",
+  unlockedConcepts: "Unlocks",
+  aiExplain: "Ask AI to explain",
+  aiContrast: "AI contrast",
+  aiGuidedLecture: "Guided learning for this lecture",
+  noMasteryTopic: "No mastery topic imported for this lecture.",
+  conceptSearch: "Search",
+  conceptLevelFilter: "Mastery",
+  conceptTable: "Concept",
+  conceptMissingPage: "No slide page recorded",
+  saving: "Saving…",
+  graphFocus: "Focus in the concept graph",
+  openConceptGraph: "Open the concept graph",
 };
 
 const zh: CourseMapCopy = {
@@ -235,6 +323,47 @@ const zh: CourseMapCopy = {
   saved: "已保存",
   rating: "评分",
   clearRating: "清除评分",
+  conceptGraph: "概念图谱",
+  courseMapTab: "课程地图",
+  lectureCountTab: "{{count}} 讲",
+  conceptCountTab: "{{count}} 个概念",
+  conceptSubtitle:
+    "{{concepts}} 个概念 · {{clusters}} 个簇 · 实线为前置关系，虚线为易混对照",
+  conceptEmpty: "这门课还没有概念图谱数据。",
+  conceptEmptyHint: "重新运行 scripts/import_study_space_course_map.py 以导入 cluster 与 concepts。",
+  levels: ["未学", "见过", "能讲", "能用"],
+  levelHints: ["还没碰过或已忘", "看过，但说不清", "能自己讲出来", "能做对题或用在项目里"],
+  levelHeading: "我的掌握度",
+  filterAllClusters: "全部",
+  filterBlocked: "薄弱 / 卡点讲次",
+  searchConcepts: "过滤概念…",
+  viewGraph: "图谱视图",
+  viewList: "表格列表",
+  clearFilters: "清除筛选",
+  legendPre: "前置依赖",
+  legendVs: "易混对照",
+  legendBlocked: "卡点讲次",
+  zoomIn: "放大",
+  zoomOut: "缩小",
+  zoomReset: "适应宽度",
+  selectionHint: "点一个概念，看它为什么值得单独记一张卡、在哪个讲次出现、容易和什么混。",
+  definition: "定义",
+  why: "为什么单独记一张卡",
+  jumpPages: "幻灯片页码",
+  prerequisites: "前置概念",
+  contrasts: "容易混",
+  unlockedConcepts: "以此为前提",
+  aiExplain: "让 AI 讲解",
+  aiContrast: "AI 对比",
+  aiGuidedLecture: "本讲 AI 带学",
+  noMasteryTopic: "这一讲还没有导入掌握主题。",
+  conceptSearch: "搜索",
+  conceptLevelFilter: "掌握度",
+  conceptTable: "概念",
+  conceptMissingPage: "没有记录幻灯片页码",
+  saving: "正在保存…",
+  graphFocus: "在概念图谱中定位",
+  openConceptGraph: "打开概念图谱",
 };
 
 export function courseMapCopy(language: string): CourseMapCopy {

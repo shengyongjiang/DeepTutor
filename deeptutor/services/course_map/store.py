@@ -14,6 +14,8 @@ from pathlib import Path
 import threading
 
 from deeptutor.services.course_map.models import (
+    ConceptProgress,
+    ConceptProgressUpdate,
     CourseMap,
     CourseProgress,
     LectureProgress,
@@ -133,6 +135,17 @@ class CourseMapStore:
             changes = patch.model_dump(exclude_none=True)
             updated = current.model_copy(update={**changes, "updated_at": now_iso()})
             papers[paper_id] = updated.model_dump()
+            self._write_progress(document)
+            return updated
+
+    def update_concept(self, concept_id: str, patch: ConceptProgressUpdate) -> ConceptProgress:
+        """Set one concept's mastery level, leaving the rest of the document alone."""
+        with _lock_for(self.directory):
+            document = self.raw_progress()
+            concepts = document.setdefault("concepts", {})
+            current = ConceptProgress.model_validate(concepts.get(concept_id) or {})
+            updated = current.model_copy(update={"level": patch.level, "updated_at": now_iso()})
+            concepts[concept_id] = updated.model_dump()
             self._write_progress(document)
             return updated
 

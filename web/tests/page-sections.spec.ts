@@ -84,6 +84,17 @@ describe('page sections', () => {
     expect(locatePage('/course/lectures/9', sections(null, false))).toBeNull()
   })
 
+  it('keeps the concept graph under the same Course Map crumb', () => {
+    // The graph is a second view of the same course, so its crumb is the
+    // course map and not a feature of its own.
+    expect(locatePage('/course/concepts', sections(null, true))?.page.href).toBe('/course')
+    expect(locatePage('/course/concepts', sections(null, true))?.section.id).toBe('home')
+    // A Space with no imported course has no graph to locate either.
+    expect(locatePage('/course/concepts', sections(null, false))).toBeNull()
+    // Following a concept (`?focus=`) stays the same page.
+    expect(switchDestination('/course/concepts')).toBe('/course')
+  })
+
   it('applies the same gates as the sidebar shelves', () => {
     const learning = sections(['books']).find(section => section.id === 'learning')!
     expect(learning.pages.map(page => page.label)).toEqual(['navigation.createLearning', 'navigation.allLearning', 'Books'])

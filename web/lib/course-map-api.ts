@@ -146,7 +146,14 @@ export interface CourseConcept {
   name: string;
   zh: string;
   definition: string;
+  /** First slide page, for the hub's jump link. */
   page: number;
+  pages: number[];
+  cluster: string;
+  cluster_zh: string;
+  why: string;
+  pre: string[];
+  vs: string[];
 }
 
 export interface CourseCheck {
@@ -243,6 +250,87 @@ export function patchPaperProgress(
 /** Where the raw slide PDF is served, for a ``#page=N`` fallback link. */
 export function lectureSlidesPdfUrl(lecture: number): string {
   return scopedUrl(`${BASE}/lectures/${lecture}/pdf`, activeWorkspaceId());
+}
+
+export type ConceptLevel = 0 | 1 | 2 | 3;
+
+export interface ConceptCluster {
+  id: string;
+  zh: string;
+  en: string;
+  color: string;
+  order: number;
+}
+
+/** One concept, enriched with its mastery and the lecture it jumps back to. */
+export interface ConceptNode {
+  id: string;
+  zh: string;
+  en: string;
+  cluster: string;
+  cluster_zh: string;
+  lecture: number;
+  lecture_title: string;
+  lecture_status: LectureStatus;
+  mastery_topic_id: string;
+  reading_workspace_id: string;
+  reading_material_id: string;
+  has_raw_pdf: boolean;
+  pages: number[];
+  definition: string;
+  why: string;
+  /** Prerequisite concept ids; the dependents are the reverse of these. */
+  pre: string[];
+  /** Concept ids this one is easily confused with (undirected). */
+  vs: string[];
+  level: ConceptLevel;
+}
+
+export interface ConceptEdge {
+  source: string;
+  target: string;
+  kind: "pre" | "vs";
+}
+
+export interface ConceptGraphStats {
+  total: number;
+  /** Counts per level: 未学 / 见过 / 能讲 / 能用. */
+  levels: [number, number, number, number];
+  pre_edges: number;
+  vs_edges: number;
+}
+
+export interface ConceptGraphOverview {
+  configured: true;
+  course: CourseIdentity;
+  clusters: ConceptCluster[];
+  concepts: ConceptNode[];
+  edges: ConceptEdge[];
+  stats: ConceptGraphStats;
+}
+
+export type ConceptGraphResponse = ConceptGraphOverview | UnconfiguredCourseMap;
+
+/** The whole concept graph, or ``{configured: false}`` for a Space without one. */
+export function fetchConceptGraph(): Promise<ConceptGraphResponse> {
+  return request<ConceptGraphResponse>("/concepts");
+}
+
+export interface ConceptProgressResponse {
+  concept: ConceptNode;
+  progress: { level: ConceptLevel; updated_at: string };
+  stats: ConceptGraphStats;
+}
+
+/** Save one concept's level; the reply carries the new KPIs as well. */
+export function patchConceptProgress(
+  conceptId: string,
+  level: ConceptLevel,
+): Promise<ConceptProgressResponse> {
+  return request(`/concepts/${encodeURIComponent(conceptId)}/progress`, {
+    method: "PATCH",
+    body: JSON.stringify({ level }),
+  });
 }
 
 /** ``/learning/reading/<collection>?material=<id>&page=N``, workspace-scoped. */

@@ -17,6 +17,7 @@ import {
   type CourseModule,
   type LectureStatus,
 } from "@/lib/course-map-api";
+import { CourseSurfaceTabs } from "./CourseSurfaceTabs";
 import { courseMapCopy, fill } from "./copy";
 import { BADGE_ICONS, Badge, ProgressBar, StatusPill } from "./ui";
 
@@ -185,6 +186,13 @@ export function CourseMapPage() {
             </a>
           ) : null
         }
+      />
+
+      <CourseSurfaceTabs
+        active="map"
+        lectures={stats.lectures}
+        concepts={stats.concepts}
+        copy={copy}
       />
 
       <div className="mb-6 rounded-xl border border-[var(--border)] bg-[var(--card)] p-4">

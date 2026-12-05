@@ -11,20 +11,22 @@ from __future__ import annotations
 
 import asyncio
 import logging
-from pathlib import Path
 from typing import Any
 
 from fastapi import APIRouter, HTTPException
 from fastapi.responses import FileResponse
 
 from deeptutor.services.course_map import (
+    ConceptProgressUpdate,
     CourseLecture,
     CourseMap,
     CourseMapStore,
     LectureProgressUpdate,
     PaperProgressUpdate,
+    concept_graph,
     get_course_map_store,
     lecture_payload,
+    lecture_slides_file,
     overview,
 )
 
@@ -64,6 +66,35 @@ async def get_course_map() -> dict[str, Any]:
     return overview(course, progress)
 
 
+@router.get("/concepts")
+async def get_concept_graph() -> dict[str, Any]:
+    """The concept graph page: bands, nodes, edges and mastery KPIs."""
+    store = get_course_map_store()
+    course = await asyncio.to_thread(_load, store)
+    if course is None:
+        return dict(UNCONFIGURED)
+    progress = await asyncio.to_thread(store.progress)
+    return await asyncio.to_thread(concept_graph, course, progress)
+
+
+@router.patch("/concepts/{concept_id}/progress")
+async def patch_concept_progress(concept_id: str, payload: ConceptProgressUpdate) -> dict[str, Any]:
+    """Set one concept's mastery level (0-3) and return it with the new KPIs."""
+    store = get_course_map_store()
+    course = await asyncio.to_thread(_require_course, store)
+    progress = await asyncio.to_thread(store.progress)
+    graph = await asyncio.to_thread(concept_graph, course, progress)
+    if not any(row["id"] == concept_id for row in graph["concepts"]):
+        raise HTTPException(
+            status_code=404, detail=f"Concept {concept_id} is not in this course map."
+        )
+    saved = await asyncio.to_thread(store.update_concept, concept_id, payload)
+    progress = await asyncio.to_thread(store.progress)
+    updated = await asyncio.to_thread(concept_graph, course, progress)
+    concept = next(row for row in updated["concepts"] if row["id"] == concept_id)
+    return {"concept": concept, "progress": saved.model_dump(), "stats": updated["stats"]}
+
+
 @router.get("/lectures/{lecture_number}")
 async def get_lecture(lecture_number: int) -> dict[str, Any]:
     """One lecture's full hub: outline, readings, concepts and current state."""
@@ -101,31 +132,6 @@ async def patch_paper_progress(paper_id: str, payload: PaperProgressUpdate) -> d
     return {"paper_id": paper_id, "progress": saved.model_dump()}
 
 
-def _confined(path: str, roots: list[str]) -> Path | None:
-    """Resolve *path* only when it stays inside one of the importer's roots.
-
-    The course map is written by an importer that records the checkout it read
-    from; serving a file by the path it stored is still a path-traversal surface
-    if that document is ever edited, so every candidate is re-checked here.
-    """
-    if not path:
-        return None
-    try:
-        candidate = Path(path).expanduser().resolve()
-    except (OSError, RuntimeError, ValueError):
-        return None
-    for root in roots:
-        if not root:
-            continue
-        try:
-            base = Path(root).expanduser().resolve()
-        except (OSError, RuntimeError, ValueError):
-            continue
-        if candidate == base or candidate.is_relative_to(base):
-            return candidate if candidate.is_file() else None
-    return None
-
-
 @router.get("/lectures/{lecture_number}/pdf")
 async def get_lecture_slides_pdf(lecture_number: int) -> FileResponse:
     """The source slide PDF for one lecture, for a raw ``#page=N`` view.
@@ -138,7 +144,7 @@ async def get_lecture_slides_pdf(lecture_number: int) -> FileResponse:
     store = get_course_map_store()
     course = await asyncio.to_thread(_require_course, store)
     lecture = _require_lecture(course, lecture_number)
-    path = await asyncio.to_thread(_confined, lecture.slides.path, course.source_roots)
+    path = await asyncio.to_thread(lecture_slides_file, course, lecture)
     if path is None:
         raise HTTPException(
             status_code=404,
