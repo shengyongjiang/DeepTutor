@@ -26,14 +26,14 @@ export function CourseSurfaceTabs({
   const tabs = [
     {
       key: "map" as const,
-      href: "/course",
+      href: "/ext/course-map",
       icon: Table2,
       label: copy.courseMapTab,
       count: lectures,
     },
     {
       key: "concepts" as const,
-      href: "/course/concepts",
+      href: "/ext/course-map/concepts",
       icon: Network,
       label: copy.conceptGraph,
       count: concepts,

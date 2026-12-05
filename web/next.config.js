@@ -151,6 +151,10 @@ const nextConfig = {
       { source: "/", destination: "/chat", permanent: false },
       // Existing clips used the singular URL; preserve their record query.
       { source: "/notebook/:path*", destination: "/notebooks/:path*", permanent: true },
+      // Page plugins own `/ext/<plugin-id>/…`. The Course Map was `/course`
+      // before it became a plugin, so the old URLs keep working.
+      { source: "/course", destination: "/ext/course-map", permanent: false },
+      { source: "/course/:path*", destination: "/ext/course-map/:path*", permanent: false },
       { source: "/mastery/:pathId/study", destination: "/learning/mastery/:pathId/sessions", statusCode: 301 },
       { source: "/mastery/:pathId/study/:sessionId", destination: "/learning/mastery/:pathId/sessions/:sessionId", statusCode: 301 },
       ...["books", "mastery", "reading", "watching"].map((surface) => ({

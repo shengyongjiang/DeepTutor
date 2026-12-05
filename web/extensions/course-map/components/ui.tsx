@@ -3,7 +3,7 @@
 import type { ReactNode } from "react";
 import { BookOpen, FileText, GraduationCap, HelpCircle, PlayCircle } from "lucide-react";
 import { cn } from "@/shared/ui/styles";
-import type { LectureStatus } from "@/lib/course-map-api";
+import type { LectureStatus } from "@/extensions/course-map/api";
 
 /** One place decides what each state looks like, so the map and the hub agree. */
 export const STATUS_TONE: Record<LectureStatus, string> = {

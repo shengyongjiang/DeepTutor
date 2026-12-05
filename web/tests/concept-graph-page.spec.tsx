@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { ConceptGraphOverview } from "@/lib/course-map-api";
-import { ConceptGraphPage } from "@/components/course-map/ConceptGraphPage";
+import type { ConceptGraphOverview } from "@/extensions/course-map/api";
+import { ConceptGraphPage } from "@/extensions/course-map/components/ConceptGraphPage";
 
 const state = vi.hoisted(() => ({
   search: "",
@@ -11,7 +11,7 @@ const state = vi.hoisted(() => ({
 
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: state.push, replace: state.replace }),
-  usePathname: () => "/course/concepts",
+  usePathname: () => "/ext/course-map/concepts",
   useSearchParams: () => new URLSearchParams(state.search),
 }));
 
@@ -21,7 +21,7 @@ vi.mock("react-i18next", () => ({
 
 const graph = vi.hoisted(() => ({ current: {} as ConceptGraphOverview }));
 
-vi.mock("@/lib/course-map-api", () => ({
+vi.mock("@/extensions/course-map/api", () => ({
   fetchConceptGraph: async () => graph.current,
   patchConceptProgress: async (conceptId: string, level: number) => ({
     concept: { ...graph.current.concepts.find(row => row.id === conceptId)!, level },
@@ -136,7 +136,7 @@ describe("concept graph page", () => {
       "/api/course-map/lectures/1/pdf#page=7",
     );
     expect(screen.getByRole("link", { name: "L01" }).getAttribute("href")).toContain(
-      "/course/lectures/1",
+      "/ext/course-map/lectures/1",
     );
   });
 

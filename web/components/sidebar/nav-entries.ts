@@ -1,7 +1,11 @@
-import { CalendarDays, Map as MapIcon } from 'lucide-react'
+import {
+  EXTENSION_STATIC_GATES,
+  extensionNavEntries,
+} from '@/extensions/.generated/registry'
 import { LEARNING_HUB } from '@/lib/learning-routes'
 import {
   Bot,
+  CalendarDays,
   GraduationCap,
   HeartHandshake,
   House,
@@ -13,12 +17,6 @@ import {
 } from 'lucide-react'
 
 import type { Capability } from '@/lib/capability-routes'
-
-/** The Course Map page; the only entry that depends on the Space's own data. */
-export const COURSE_MAP_HOME = '/course'
-
-/** The concept graph of that same course: a second view, not a second feature. */
-export const COURSE_CONCEPTS_HOME = '/course/concepts'
 
 export interface NavEntry {
   href: string
@@ -68,15 +66,11 @@ export const PRIMARY_NAV: NavEntry[] = [
     surfaces: ['reading', 'chat', 'books'],
   },
   { href: '/space', label: 'Learning Space', icon: LayoutGrid, tooltipKey: 'Space tooltip' },
-  {
-    // Offered only in a Space that has an imported course map: the page is a
-    // view of one course, so it has nothing to show anywhere else.
-    href: COURSE_MAP_HOME,
-    label: 'Course Map',
-    icon: MapIcon,
-    tooltipKey: 'Course Map tooltip',
-    surfaces: ['reading'],
-  },
+  // Page plugins ship their own rows (`web/extensions/*/plugin.json`). They
+  // are listed here at the position the shell would render them so the
+  // shipped order — and every learner's stored arrangement — stays stable;
+  // whether a row is actually offered in this Space is a gate (`gates.ts`).
+  ...extensionNavEntries(EXTENSION_STATIC_GATES),
   {
     href: '/calendar', label: 'Calendar', icon: CalendarDays, surfaces: ['chat'],
   },
@@ -120,6 +114,16 @@ export function isNavActive(pathname: string, href: string) {
   return pathname === href || pathname.startsWith(`${href}/`)
 }
 
+/** Whether a set of declared surfaces is allowed under the current policy. */
+export function surfacesVisible(
+  surfaces: readonly string[] | undefined,
+  allowedSurfaces: readonly string[] | null,
+): boolean {
+  if (allowedSurfaces === null) return true
+  if (!surfaces?.length) return false
+  return surfaces.some(surface => allowedSurfaces.includes(surface))
+}
+
 /**
  * A learning policy hides every feature the account cannot call. Settings
  * stays, because the redacted page (theme, language) is still theirs.
@@ -131,7 +135,5 @@ export function navVisibleUnderPolicy(
 ): boolean {
   if (allowedSurfaces === null) return true
   if (href === '/settings') return true
-  const surfaces = NAV_BY_HREF.get(href)?.surfaces
-  if (!surfaces?.length) return false
-  return surfaces.some(surface => allowedSurfaces.includes(surface))
+  return surfacesVisible(NAV_BY_HREF.get(href)?.surfaces, allowedSurfaces)
 }

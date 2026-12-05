@@ -1,12 +1,12 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
-import type { ConceptCluster, ConceptEdge, ConceptNode } from "@/lib/course-map-api";
-import { ConceptGraphCanvas } from "@/components/course-map/ConceptGraphCanvas";
-import { courseMapCopy } from "@/components/course-map/copy";
+import type { ConceptCluster, ConceptEdge, ConceptNode } from "@/extensions/course-map/api";
+import { ConceptGraphCanvas } from "@/extensions/course-map/components/ConceptGraphCanvas";
+import { courseMapCopy } from "@/extensions/course-map/components/copy";
 import {
   CLUSTER_FALLBACK_COLORS,
   layoutConceptGraph,
-} from "@/components/course-map/concept-graph-layout";
+} from "@/extensions/course-map/components/concept-graph-layout";
 
 const copy = courseMapCopy("en");
 

@@ -16,6 +16,7 @@ from the repository root unless a page says otherwise.
 | Add or complete a UI language | [Languages](I18N.md) → [Testing](TESTING.md) | Catalog parity, typecheck, locale and surface tests |
 | Add a tool or capability | [Tool and capability contracts](TOOLS_AND_CAPABILITIES.md) → [Modules](MODULES.md) | Registration, availability, execution and terminal-result tests |
 | Build a third-party extension | [Plugins](PLUGINS.md) → [Runnable Learning Echo example](examples/learning_echo/README.md) | Wheel, manifest, approval, worker and frontend checks |
+| Add a page plugin to the frontend | [Page plugins](PAGE_EXTENSIONS.md) → [Course Map](COURSE_MAP.md) | Manifest validation, regenerated registry, typecheck, i18n and build |
 | Investigate streaming or memory | [Events and progress](EVENTS_AND_PROGRESS.md) → [Runtime design](RUNTIME_DESIGN.md) | Persistence/replay and cancellation evidence |
 | Deploy or upgrade | [Modules](MODULES.md) → [Containers](CONTAINERIZATION.md) → [Storage](DATA_STORAGE.md) | Matching versions, retained data, readiness and a representative turn |
 
@@ -38,6 +39,8 @@ installation before deciding to reinstall it.
   turn-owning pipelines, context gates and result envelopes.
 - [Modules](MODULES.md): distribution ownership, installation and lifecycle.
 - [Plugins](PLUGINS.md): manifests, review, workers, HTTP and static pages.
+- [Page plugins](PAGE_EXTENSIONS.md): frontend pages under `/ext/<id>`, their
+  manifest, the generated registry and the shell slots they fill.
 - [Reading extensions](READING_EXTENSIONS.md): verified selection context and
   bounded results.
 - [Events and progress](EVENTS_AND_PROGRESS.md): turn replay versus indexing

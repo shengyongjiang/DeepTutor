@@ -1,6 +1,7 @@
 /** Product grouping only. Existing URLs and persisted records remain authoritative. */
 import type { SessionSummary } from '@/lib/session-api'
 import { sessionRoute } from '@/lib/mastery-session'
+import { extensionCategoryFor } from '@/extensions/.generated/registry'
 export type NavigationCategory = 'home' | 'learning' | 'resources' | 'partners' | 'personalization'
 /** Account-level places: the same in every workspace. */
 export const PERSONALIZATION_ROOTS = [
@@ -23,8 +24,12 @@ export function categoryForPath(pathname: string): NavigationCategory {
     return 'learning'
   if (['/space', '/notebooks', '/knowledge-bases'].some(root => under(pathname, root)))
     return 'resources'
-  // Chat and the workspace tools, including the per-Space course map
-  // (`/course`), which `page-sections.ts` files under the same shelf.
+  // A page plugin declares the shelf it belongs to; the shell only has to ask.
+  if (under(pathname, '/ext')) {
+    const shelf = extensionCategoryFor(pathname)
+    if (shelf) return shelf
+  }
+  // Chat and the workspace tools.
   return 'home'
 }
 export function isLearningSession(session: SessionSummary): boolean {

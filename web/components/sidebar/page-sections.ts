@@ -1,5 +1,10 @@
 import { CalendarDays } from 'lucide-react'
-import { Columns3, LayoutGrid, Map as MapIcon, MessageCircle, PenLine, Plus, type LucideIcon } from 'lucide-react'
+import { Columns3, LayoutGrid, MessageCircle, PenLine, Plus, type LucideIcon } from 'lucide-react'
+import {
+  EXTENSION_STATIC_GATES,
+  extensionPageEntries,
+} from '@/extensions/.generated/registry'
+import type { ExtensionGateState } from '@/extensions/types'
 import {
   HomeShelfIcon,
   LearningShelfIcon,
@@ -15,7 +20,7 @@ import {
 } from '@/components/space/dashboard-groups'
 import { LEARNING_SURFACES } from '@/components/learning/surfaces'
 import { categoryForPath } from '@/lib/navigation'
-import { COURSE_MAP_HOME, navVisibleUnderPolicy } from './nav-entries'
+import { navVisibleUnderPolicy } from './nav-entries'
 
 export interface PageEntry {
   href: string
@@ -47,14 +52,14 @@ export function pageSections({
   zh,
   allowedSurfaces,
   isAvailable,
-  courseMapAvailable = false,
+  gates,
 }: {
   t: (key: string) => string
   zh: boolean
   allowedSurfaces: readonly string[] | null
   isAvailable: ((name: string) => boolean) | null
-  /** The Space has an imported course map, so its page exists here. */
-  courseMapAvailable?: boolean
+  /** Which page plugins are offered in this workspace (see `gates.ts`). */
+  gates: ExtensionGateState
 }): PageSection[] {
   const surfaceAllowed = (kind: string) =>
     !allowedSurfaces || allowedSurfaces.includes(kind === 'mastery' || kind === 'practice' ? 'chat' : kind)
@@ -62,6 +67,11 @@ export function pageSections({
     visibleGroups(groups, isAvailable).flatMap(group =>
       group.items.map(item => ({ href: item.href, label: zh ? item.title.zh : t(item.title.en), icon: item.icon }))
     )
+  /** The pages page plugins put in this shelf, gated like their own sidebar row. */
+  const pluginPages = (section: PageSection['id']) =>
+    extensionPageEntries(gates)
+      .filter(entry => entry.section === section)
+      .map(entry => ({ href: entry.href, label: t(entry.label), icon: entry.icon }))
   const sections: PageSection[] = [
     {
       id: 'home',
@@ -69,11 +79,9 @@ export function pageSections({
       icon: HomeShelfIcon,
       pages: [
         { href: '/chat', label: t('Chat'), icon: MessageCircle },
-        // The course map is a view of one Space's own course, so it sits in
-        // the Home shelf beside Chat rather than in every Space's Learning shelf.
-        ...(courseMapAvailable
-          ? [{ href: COURSE_MAP_HOME, label: t('Course Map'), icon: MapIcon }]
-          : []),
+        // A plugin page sits in the shelf its manifest names, in the same
+        // place in the sidebar tree as in the sidebar body.
+        ...pluginPages('home'),
         { href: '/calendar', label: t('Calendar'), icon: CalendarDays, account: true },
         { href: '/kanban', label: t('Task Board'), icon: Columns3 },
         { href: '/co-writer', label: t('Co-Writer'), icon: PenLine },
@@ -91,20 +99,28 @@ export function pageSections({
           label: t(surface.title),
           icon: surface.icon,
         })),
+        ...pluginPages('learning'),
       ],
     },
     {
       id: 'resources',
       label: t('navigation.resources'),
       icon: ResourcesShelfIcon,
-      pages: [{ href: '/space', label: t('navigation.allResources'), icon: ResourcesShelfIcon }, ...shelf(DASHBOARD_GROUPS)],
+      pages: [
+        { href: '/space', label: t('navigation.allResources'), icon: ResourcesShelfIcon },
+        ...shelf(DASHBOARD_GROUPS),
+        ...pluginPages('resources'),
+      ],
     },
     {
       id: 'partners',
       label: t('navigation.partners'),
       icon: PartnersShelfIcon,
       account: true,
-      pages: [{ href: '/partners', label: t('Partners'), icon: MessageCircle }],
+      pages: [
+        { href: '/partners', label: t('Partners'), icon: MessageCircle },
+        ...pluginPages('partners'),
+      ],
     },
     {
       id: 'personalization',
@@ -114,6 +130,7 @@ export function pageSections({
       pages: [
         { href: '/personalization', label: t('navigation.allPersonalization'), icon: PersonalizationShelfIcon },
         ...shelf(PERSONALIZATION_GROUPS).filter(page => page.href !== '/agents' || navVisibleUnderPolicy(page.href, allowedSurfaces)),
+        ...pluginPages('personalization'),
       ],
     },
   ]
@@ -160,7 +177,13 @@ function ownerOf(pathname: string, sections: PageSection[], workspaceOnly = fals
   return owner
 }
 
-const EVERY_PAGE = pageSections({ t: key => key, zh: false, allowedSurfaces: null, isAvailable: () => true })
+const EVERY_PAGE = pageSections({
+  t: key => key,
+  zh: false,
+  allowedSurfaces: null,
+  isAvailable: () => true,
+  gates: EXTENSION_STATIC_GATES,
+})
 
 /**
  * Where a workspace switch lands: the same page, or the index page the

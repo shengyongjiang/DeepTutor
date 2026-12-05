@@ -40,14 +40,14 @@ import { useTranslation } from "react-i18next";
 import { useCapabilityAccess } from "@/components/access/CapabilityAccessContext";
 import {
   NAV_BY_HREF,
-  COURSE_MAP_HOME,
   DEFAULT_COLLAPSED_NAV,
   PRIMARY_NAV_HREFS,
   isNavActive,
   navVisibleUnderPolicy,
 } from "@/components/sidebar/nav-entries";
+import { extensionAvailable } from "@/extensions/.generated/registry";
+import { useExtensionGates } from "@/extensions/gates";
 import { useModules, moduleRouteAvailable } from "@/hooks/useModules";
-import { useCourseMapAvailable } from "@/hooks/useCourseMapAvailable";
 import { useAuthStatus } from "@/hooks/useAuthStatus";
 import { Tooltip } from "@/shared/ui/Tooltip";
 import { useDragSort, type DragSort } from "@/hooks/useDragSort";
@@ -116,19 +116,19 @@ export function SidebarNav({
 
   const { learningPolicy } = useAuthStatus();
   const { modules } = useModules();
-  // The context needs the course map; the settings page does not offer it to
-  // every Space just because the build has the page.
-  const courseMapAvailable = useCourseMapAvailable();
+  // Page plugins answer per Space (a Space without a course map offers none),
+  // and only here: every renderer reads the same answer.
+  const gates = useExtensionGates();
   const moduleHrefs = useMemo(
     () =>
       MODULE_NAV_HREFS.filter(
         (href) =>
-          (href !== COURSE_MAP_HOME || courseMapAvailable) &&
+          extensionAvailable(href, gates) &&
           modules !== null &&
           moduleRouteAvailable(href, modules) &&
           navVisibleUnderPolicy(href, learningPolicy?.allowedSurfaces ?? null),
       ),
-    [courseMapAvailable, learningPolicy, modules],
+    [gates, learningPolicy, modules],
   );
   const resolved = useMemo(
     () => resolveNavLayout(moduleHrefs, layout, DEFAULT_COLLAPSED_NAV),

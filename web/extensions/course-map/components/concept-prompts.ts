@@ -10,7 +10,7 @@
  */
 import { setPendingPrompt } from "@/lib/pending-prompt";
 import { scopedUrl } from "@/lib/workspace-scope";
-import type { ConceptNode } from "@/lib/course-map-api";
+import type { ConceptNode } from "@/extensions/course-map/api";
 
 function titled(concept: ConceptNode): string {
   const name = concept.zh || concept.en || concept.id;

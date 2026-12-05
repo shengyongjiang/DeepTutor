@@ -40,7 +40,7 @@ import {
   type LectureProgress,
   type LectureStatus,
   type PaperStatus,
-} from "@/lib/course-map-api";
+} from "@/extensions/course-map/api";
 import { courseMapCopy, fill, formatDuration } from "./copy";
 import { Badge, Card, StatusPill } from "./ui";
 
@@ -213,7 +213,7 @@ export function LectureHubPage({ lecture: lectureNumber }: { lecture: number }) 
     <FeaturePage>
       <div className="mb-5 flex flex-wrap items-center gap-4 text-xs">
         <Link
-          href={scopedUrl("/course")}
+          href={scopedUrl("/ext/course-map")}
           className="inline-flex items-center gap-1.5 text-[var(--muted-foreground)] hover:text-[var(--foreground)]"
         >
           <ArrowLeft size={14} /> {copy.backToCourseMap}
@@ -221,7 +221,7 @@ export function LectureHubPage({ lecture: lectureNumber }: { lecture: number }) 
         <span className="ml-auto flex items-center gap-2">
           {navigation.previous !== null ? (
             <Link
-              href={scopedUrl(`/course/lectures/${navigation.previous}`)}
+              href={scopedUrl(`/ext/course-map/lectures/${navigation.previous}`)}
               className="inline-flex items-center gap-0.5 rounded-lg border border-[var(--border)] px-2 py-1 text-[var(--muted-foreground)] hover:bg-[var(--muted)]"
             >
               <ChevronLeft size={13} /> {copy.previous}
@@ -229,7 +229,7 @@ export function LectureHubPage({ lecture: lectureNumber }: { lecture: number }) 
           ) : null}
           {navigation.next !== null ? (
             <Link
-              href={scopedUrl(`/course/lectures/${navigation.next}`)}
+              href={scopedUrl(`/ext/course-map/lectures/${navigation.next}`)}
               className="inline-flex items-center gap-0.5 rounded-lg border border-[var(--border)] px-2 py-1 text-[var(--muted-foreground)] hover:bg-[var(--muted)]"
             >
               {copy.next} <ChevronRight size={13} />
@@ -561,7 +561,7 @@ export function LectureHubPage({ lecture: lectureNumber }: { lecture: number }) 
             action={
               lecture.concepts.length ? (
                 <Link
-                  href={scopedUrl("/course/concepts")}
+                  href={scopedUrl("/ext/course-map/concepts")}
                   className="inline-flex items-center gap-1 text-[11px] text-[var(--muted-foreground)] hover:text-[var(--foreground)]"
                 >
                   <Network size={11} />
@@ -589,7 +589,7 @@ export function LectureHubPage({ lecture: lectureNumber }: { lecture: number }) 
                         : deckLink
                     }
                     jumpLabel={copy.conceptJump}
-                    graphHref={scopedUrl(`/course/concepts?focus=${encodeURIComponent(concept.id)}`)}
+                    graphHref={scopedUrl(`/ext/course-map/concepts?focus=${encodeURIComponent(concept.id)}`)}
                     graphLabel={copy.graphFocus}
                   />
                 ))}

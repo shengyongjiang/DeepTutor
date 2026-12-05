@@ -44,6 +44,8 @@
     "shared/**/*.tsx",
     "contracts/**/*.ts",
     "contracts/**/*.tsx",
+    "extensions/**/*.ts",
+    "extensions/**/*.tsx",
     "scripts/**/*.ts",
     "scripts/**/*.tsx",
     "scripts/**/*.mts",
