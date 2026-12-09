@@ -35,7 +35,6 @@ vi.mock("@/extensions/course-map/api", () => ({
     state.requested.push(path);
     return state.doc;
   },
-  fetchCourseDocs: async () => [],
   lectureDocPath: (lecture: number) => `lectures/${String(lecture).padStart(2, "0")}.md`,
   patchLectureProgress: async () => ({ lecture: 3, progress: state.hub.progress }),
   patchPaperProgress: async () => ({ progress: { status: "read", rating: 0 } }),

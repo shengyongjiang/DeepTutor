@@ -267,12 +267,6 @@ export function lectureDocPath(lecture: number): string {
   return `lectures/${String(lecture).padStart(2, "0")}.md`;
 }
 
-/** Every Markdown file the Space's course export holds; `[]` when it has none. */
-export async function fetchCourseDocs(): Promise<CourseDocFile[]> {
-  const body = await request<{ files?: CourseDocFile[] }>("/md");
-  return body.files ?? [];
-}
-
 /** One file's raw Markdown text, as written by the exporter. */
 export async function fetchCourseDoc(path: string): Promise<string> {
   const response = await apiFetch(
