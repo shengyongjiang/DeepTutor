@@ -3,6 +3,7 @@ from __future__ import annotations
 import asyncio
 from pathlib import Path
 import threading
+import time
 from types import SimpleNamespace
 
 from fastapi import FastAPI
@@ -376,7 +377,7 @@ def test_async_reading_action_can_be_retried_after_timeout(material, monkeypatch
         nonlocal calls
         calls += 1
         if calls == 1:
-            await asyncio.sleep(1)
+            await asyncio.sleep(0.2)
         return ReadingExtensionResult(type="card")
 
     handler = (lambda *args: run(*args)) if sync_wrapper else run
@@ -384,6 +385,9 @@ def test_async_reading_action_can_be_retried_after_timeout(material, monkeypatch
     client = _client(monkeypatch, _extension(handler))
     url = f"/api/reading/materials/{material.material_id}/extensions/sample/actions/open"
     assert client.post(url, json={"locator": 1}).status_code == 503
+    # A sync handler's timed-out call keeps the worker it started on; the retry
+    # only proves the retry path once that worker is free again.
+    time.sleep(0.3)
     assert client.post(url, json={"locator": 1}).status_code == 200
     assert calls == 2
 

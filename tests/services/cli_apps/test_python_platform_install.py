@@ -136,6 +136,9 @@ def test_failed_update_restores_the_previous_install(
 def test_run_app_sends_a_literal_argv_and_no_host_secrets(
     name: str, cli_app_roots: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    if name != ("nt" if os.name == "nt" else "posix"):
+        pytest.skip("a foreign layout's PATH separator cannot split the host's drive letters")
+
     envdir, interpreter, console = _layout(name, cli_app_roots, monkeypatch)
     fake_install = _FakeRunner(interpreter, console)
     monkeypatch.setattr(installer, "_run", fake_install)

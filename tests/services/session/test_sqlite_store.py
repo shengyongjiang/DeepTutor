@@ -89,9 +89,14 @@ def test_sqlite_store_migrates_legacy_chat_history_db(tmp_path: Path) -> None:
         service._user_data_dir = tmp_path / "data" / "user"
         legacy_db = tmp_path / "data" / "chat_history.db"
         legacy_db.parent.mkdir(parents=True, exist_ok=True)
-        with sqlite3.connect(legacy_db) as conn:
+        # The context manager commits but leaves the handle open, and Windows
+        # refuses to unlink a file another handle still holds.
+        conn = sqlite3.connect(legacy_db)
+        try:
             conn.execute("CREATE TABLE legacy (id INTEGER PRIMARY KEY)")
             conn.commit()
+        finally:
+            conn.close()
 
         store = SQLiteSessionStore()
 

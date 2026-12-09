@@ -103,9 +103,16 @@ def test_bwrap_mounts_only_the_active_virtualenv_read_only(tmp_path) -> None:
     assert (resolved_venv, resolved_venv) in ro_binds
     assert (str(workspace.resolve()), str(workspace.resolve())) not in ro_binds
     assert env["VIRTUAL_ENV"] == resolved_venv
-    assert env["PATH"] == f"{resolved_venv}/bin:/custom/bin:/usr/bin"
+    # The environment prepends the venv's bin to whatever PATH it was handed,
+    # joining with the host's separator.
+    expected_path = os.pathsep.join([f"{resolved_venv}/bin", "/custom/bin", "/usr/bin"])
+    assert env["PATH"] == expected_path
 
 
+@pytest.mark.skipif(
+    sys.platform == "win32",
+    reason="a Linux uv runtime layout never mounts on Windows: no Scripts dir, no runtime roots",
+)
 def test_bwrap_mounts_only_the_uv_python_runtime_roots(
     tmp_path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

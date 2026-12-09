@@ -3,6 +3,7 @@ from __future__ import annotations
 import asyncio
 from concurrent.futures import ThreadPoolExecutor
 import json
+import os
 from pathlib import Path
 import stat
 from urllib.parse import parse_qs, urlsplit
@@ -93,7 +94,9 @@ def test_authorization_uses_minimal_scopes_and_one_time_state(
     assert query["scopes"] == [",".join(account.ACCOUNT_SCOPES)]
     pending = account_storage.flow_path("u_ada", state)
     assert pending.is_file()
-    assert stat.S_IMODE(pending.stat().st_mode) == 0o600
+    if os.name != "nt":
+        # Windows has no POSIX mode bits; the read-only flag is all it keeps.
+        assert stat.S_IMODE(pending.stat().st_mode) == 0o600
 
     status = asyncio.run(
         account.complete_invidious_account_authorization(

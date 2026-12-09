@@ -82,8 +82,15 @@ async def test_knowledge_task_stream_keeps_idle_sse_connection_alive():
         assert heartbeat == ": keep-alive\n\n"
 
         manager.emit_log("task-idle", "Indexing resumed")
-        event = await asyncio.wait_for(anext(stream), timeout=0.2)
-        assert "event: process_log" in event
+        # A heartbeat already queued when the log lands is delivered first, so
+        # drain the keep-alives instead of assuming the log is the next chunk.
+        event = ""
+        for _ in range(50):
+            chunk = await asyncio.wait_for(anext(stream), timeout=2)
+            if "event: process_log" in chunk:
+                event = chunk
+                break
+            assert chunk == ": keep-alive\n\n", chunk
         assert "Indexing resumed" in event
     finally:
         await stream.aclose()

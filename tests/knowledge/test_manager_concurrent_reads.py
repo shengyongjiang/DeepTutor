@@ -43,7 +43,9 @@ def test_windows_reader_does_not_take_an_exclusive_lock(tmp_path, monkeypatch) -
     monkeypatch.setitem(
         sys.modules,
         "msvcrt",
-        SimpleNamespace(LK_NBLCK=2, LK_UNLCK=0, locking=held_by_another_reader),
+        # The real module also carries LK_LOCK, which other writers lock with;
+        # a fake missing it turns every unrelated lock into a failed read.
+        SimpleNamespace(LK_LOCK=1, LK_NBLCK=2, LK_UNLCK=0, locking=held_by_another_reader),
     )
 
     # Every read below overlaps another reader's byte-range lock.
