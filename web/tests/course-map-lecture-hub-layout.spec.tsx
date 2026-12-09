@@ -166,9 +166,14 @@ const LECTURE_DOC = [
   "|---|---|",
   "| 幻灯片 | 39 页 |",
   "",
-  "## 幻灯片大纲",
+  "## 幻灯片",
   "",
-  `- [p.2](https://cdn.test/deck.pdf#page=2) — ${LONG_TITLE}`,
+  "**Slides** · 39 页",
+  "",
+  "- [在线打开 / 下载 PDF](https://cdn.test/deck.pdf)",
+  // A LaTeX deck's filename is the unbreakable, over-long text left in the
+  // lecture file now that per-page titles are gone.
+  `- 本地文件：\`${LONG_TITLE}.pdf\``,
   "",
   "## 学习检查",
   "",
@@ -207,7 +212,7 @@ describe("LectureHubPage around the Markdown", () => {
     expect(state.requested).toContain("lectures/03.md");
     // The page header owns the title; the Markdown's own H1 is dropped.
     expect(container.querySelector("[dir='auto'] h1")).toBeNull();
-    expect(screen.getByRole("heading", { level: 2, name: "幻灯片大纲" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 2, name: "幻灯片" })).toBeInTheDocument();
   });
 
   it("keeps long deck titles and wide tables inside a phone viewport", async () => {

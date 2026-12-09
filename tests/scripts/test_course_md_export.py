@@ -201,7 +201,7 @@ def test_a_lecture_outside_every_module_is_still_reachable(tmp_path: Path) -> No
     assert "[工具](lectures/02.md)" in rendered
 
 
-def test_lecture_page_carries_video_deck_outline_readings_and_concepts(tmp_path: Path) -> None:
+def test_lecture_page_carries_video_deck_readings_and_concepts(tmp_path: Path) -> None:
     home = tmp_path / "space"
     exported = course(home)
     rendered = exporter.render_lecture(exported, exported.by_number[1])
@@ -214,8 +214,14 @@ def test_lecture_page_carries_video_deck_outline_readings_and_concepts(tmp_path:
     assert "[← 课程大纲](../index.md)" in rendered
     assert "[上一讲" not in rendered
     assert "[下一讲 L02](02.md)" in rendered
-    # A deck page links into the original PDF; the PDF is never converted.
-    assert "[p.3](https://example.test/slides/01.pdf#page=3) — Acting" in rendered
+    # The deck section is the deck's name, page count and links, nothing per
+    # page: a thousand-slide lecture is only ever three lines.
+    deck = rendered[rendered.index("## 幻灯片") : rendered.index("## 阅读")]
+    assert "**Lecture 01 slides** · 39 页" in deck
+    assert "- [在线打开 / 下载 PDF](https://example.test/slides/01.pdf)" in deck
+    assert "- 本地文件：`L01.pdf`" in deck
+    assert "### 幻灯片大纲" not in rendered
+    assert "#page=1" not in deck
     assert "| ✓ | ReAct | pdf | 12 | <https://example.test/react.pdf> |" in rendered
     assert "幻灯片：[p.3](https://example.test/slides/01.pdf#page=3)、" in rendered
     assert "**关系**：易混 工具调用" in rendered
