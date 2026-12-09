@@ -37,6 +37,7 @@ from deeptutor.services.course_map import (
     cluster_rows,
     concept_graph,
     course_map_dir,
+    course_md_dir,
     course_progress_path,
     progress_stats,
 )
@@ -653,3 +654,112 @@ def test_a_foreign_concept_level_costs_only_that_level(store: CourseMapStore) ->
 
     assert progress.lectures["1"].status == "done"
     assert progress.concepts["agent-loop"].level == 3
+
+
+# --------------------------------------------------------------------------- #
+# Markdown export
+# --------------------------------------------------------------------------- #
+
+
+def write_md(store: CourseMapStore, files: dict[str, str]) -> None:
+    root = course_md_dir(store)
+    for relative, text in files.items():
+        path = root / relative
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text, encoding="utf-8")
+
+
+MD_FILES = {
+    "index.md": '---\ntitle: "DEMO 101 · 课程大纲"\nslug: "demo-course"\n---\n\n# DEMO 101\n',
+    "concepts.md": '---\ntitle: "DEMO 101 · 概念表"\n---\n\n# 概念表\n',
+    "lectures/01.md": '---\ntitle: "L01 · 课程概览"\n---\n\n# L01 · 课程概览\n\n- 第一点\n',
+    "lectures/02.md": "# L02 · 工具\n",
+}
+
+
+def test_markdown_listing_prefers_the_outline_then_lecture_order(
+    store: CourseMapStore, client: TestClient
+) -> None:
+    write_map(store)
+    write_md(store, dict(reversed(list(MD_FILES.items()))))
+
+    body = client.get("/api/course-map/md").json()
+
+    assert [row["path"] for row in body["files"]] == [
+        "index.md",
+        "lectures/01.md",
+        "lectures/02.md",
+        "concepts.md",
+    ]
+    # The title comes from the frontmatter when there is one, and from the H1
+    # otherwise, so the page never needs a second table of names.
+    assert body["files"][0]["title"] == "DEMO 101 · 课程大纲"
+    assert body["files"][0]["kind"] == "outline"
+    assert body["files"][1]["kind"] == "lecture"
+    assert body["files"][1]["lecture"] == 1
+    assert body["files"][2]["title"] == "L02 · 工具"
+    assert body["files"][3]["kind"] == "concepts"
+
+
+def test_markdown_file_comes_back_as_raw_text(store: CourseMapStore, client: TestClient) -> None:
+    write_map(store)
+    write_md(store, dict(MD_FILES))
+
+    response = client.get("/api/course-map/md", params={"path": "lectures/01.md"})
+
+    assert response.status_code == 200
+    assert response.headers["content-type"].startswith("text/markdown")
+    assert response.text == MD_FILES["lectures/01.md"]
+
+
+def test_a_space_without_an_export_lists_nothing_instead_of_failing(
+    store: CourseMapStore, client: TestClient
+) -> None:
+    response = client.get("/api/course-map/md")
+
+    assert response.status_code == 200
+    assert response.json() == {"files": []}
+    assert client.get("/api/course-map/md", params={"path": "index.md"}).status_code == 404
+
+
+@pytest.mark.parametrize(
+    "path",
+    [
+        "../course_map.json",
+        "lectures/../../course_map.json",
+        "/etc/passwd",
+        "lectures/01.txt",
+        "",
+        "..\\course_map.json",
+    ],
+)
+def test_markdown_reads_are_confined_to_the_export(
+    store: CourseMapStore, client: TestClient, path: str
+) -> None:
+    write_map(store)
+    write_md(store, dict(MD_FILES))
+
+    response = client.get("/api/course-map/md", params={"path": path})
+
+    # An empty path is the listing; every other shape must not become a read.
+    if path == "":
+        assert response.status_code == 200
+        assert "files" in response.json()
+    else:
+        assert response.status_code == 404
+
+
+def test_a_symlink_to_the_course_map_is_not_served(
+    store: CourseMapStore, client: TestClient, tmp_path: Path
+) -> None:
+    write_map(store)
+    root = course_md_dir(store)
+    root.mkdir(parents=True, exist_ok=True)
+    outside = tmp_path / "secret.md"
+    outside.write_text("# secret\n", encoding="utf-8")
+    (root / "leak.md").symlink_to(outside)
+
+    assert client.get("/api/course-map/md", params={"path": "leak.md"}).status_code == 404
+    assert "leak.md" not in [
+        row["path"] for row in client.get("/api/course-map/md").json()["files"]
+    ]

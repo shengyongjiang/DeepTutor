@@ -60,6 +60,11 @@ export interface CourseMapCopy {
   openInReading: string;
   openExternal: string;
   notInReading: string;
+  readingProgress: string;
+  embedPdf: string;
+  hidePdf: string;
+  mdMissing: string;
+  mdMissingHint: string;
   checks: string;
   checkVideo: string;
   checkSlides: string;
@@ -180,6 +185,12 @@ const en: CourseMapCopy = {
   openInReading: "Open in Immersive Reading",
   openExternal: "Open link",
   notInReading: "Not in Reading yet — opens the source PDF instead.",
+  readingProgress: "Reading progress",
+  embedPdf: "Embed the PDF",
+  hidePdf: "Hide the PDF",
+  mdMissing: "This course has not been exported to Markdown yet.",
+  mdMissingHint:
+    "Run scripts/course_md_export.py --space <space id>, then reload this page.",
   checks: "This lecture's checklist",
   checkVideo: "Watched the video",
   checkSlides: "Went through the slides",
@@ -304,6 +315,11 @@ const zh: CourseMapCopy = {
   openInReading: "在沉浸阅读中打开",
   openExternal: "打开链接",
   notInReading: "尚未加入沉浸阅读，先打开原始 PDF。",
+  readingProgress: "阅读进度",
+  embedPdf: "内嵌预览 PDF",
+  hidePdf: "收起 PDF",
+  mdMissing: "这门课还没有导出 Markdown。",
+  mdMissingHint: "先运行 scripts/course_md_export.py --space <空间 id>，再刷新本页。",
   checks: "本讲打卡",
   checkVideo: "看完视频",
   checkSlides: "过完 Slides",

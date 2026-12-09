@@ -13,8 +13,8 @@ import asyncio
 import logging
 from typing import Any
 
-from fastapi import APIRouter, HTTPException
-from fastapi.responses import FileResponse
+from fastapi import APIRouter, HTTPException, Query
+from fastapi.responses import FileResponse, PlainTextResponse
 
 from deeptutor.services.course_map import (
     ConceptProgressUpdate,
@@ -24,9 +24,12 @@ from deeptutor.services.course_map import (
     LectureProgressUpdate,
     PaperProgressUpdate,
     concept_graph,
+    course_md_dir,
     get_course_map_store,
     lecture_payload,
     lecture_slides_file,
+    md_file,
+    md_listing,
     overview,
 )
 
@@ -130,6 +133,27 @@ async def patch_paper_progress(paper_id: str, payload: PaperProgressUpdate) -> d
         raise HTTPException(status_code=422, detail="No progress fields were given.")
     saved = await asyncio.to_thread(store.update_paper, paper_id, payload)
     return {"paper_id": paper_id, "progress": saved.model_dump()}
+
+
+@router.get("/md")
+async def get_course_markdown(path: str | None = Query(default=None)) -> Any:
+    """The course's Markdown export: a file list, or one file's text.
+
+    ``scripts/course_md_export.py`` writes ``courses/md/``; the pages render it
+    instead of hand-written JSX. Without ``path`` this lists every file so the
+    page can tell "not exported yet" from "lecture missing"; with it, the raw
+    Markdown comes back as ``text/markdown``. A Space with no export answers an
+    empty list, never an error.
+    """
+    store = get_course_map_store()
+    root = await asyncio.to_thread(course_md_dir, store)
+    if not path:
+        return {"files": await asyncio.to_thread(md_listing, root)}
+    resolved = await asyncio.to_thread(md_file, root, path)
+    if resolved is None:
+        raise HTTPException(status_code=404, detail=f"No Markdown file {path!r} in this course.")
+    text = await asyncio.to_thread(resolved.read_text, encoding="utf-8")
+    return PlainTextResponse(text, media_type="text/markdown; charset=utf-8")
 
 
 @router.get("/lectures/{lecture_number}/pdf")

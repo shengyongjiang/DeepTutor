@@ -1,73 +1,60 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useTranslation } from "react-i18next";
-import { ArrowLeft, AlertCircle, RefreshCw } from "lucide-react";
-import {
-  FeaturePage,
-  PAGE_SECTION_TITLE_CLASS,
-  PageHeader,
-} from "@/components/layout/FeaturePage";
+import { AlertCircle, ArrowLeft, RefreshCw } from "lucide-react";
+import { FeaturePage, PageHeader } from "@/components/layout/FeaturePage";
 import { scopedUrl } from "@/lib/workspace-scope";
 import {
+  fetchCourseDoc,
   fetchCourseMap,
-  type CourseLectureSummary,
   type CourseMapOverview,
-  type CourseModule,
-  type LectureStatus,
 } from "@/extensions/course-map/api";
+import { CourseMarkdown } from "./CourseMarkdown";
 import { CourseSurfaceTabs } from "./CourseSurfaceTabs";
 import { courseMapCopy, fill } from "./copy";
-import { BADGE_ICONS, Badge, ProgressBar, StatusPill } from "./ui";
+import { ProgressBar } from "./ui";
 
-type Filter = "all" | "slides" | "active" | "done" | "new";
+/** The exporter's file name for the outline. */
+const OUTLINE_DOC = "index.md";
 
-const FILTER_ORDER: Filter[] = ["all", "slides", "active", "done", "new"];
-
-function matches(row: CourseLectureSummary, filter: Filter): boolean {
-  switch (filter) {
-    case "slides":
-      return row.has_slides || row.slide_pages > 0;
-    case "active":
-      return row.status === "doing" || row.status === "blocked";
-    case "done":
-      return row.status === "done";
-    case "new":
-      return row.status === "new";
-    default:
-      return true;
-  }
-}
-
-function lectureHref(lecture: number): string {
-  return scopedUrl(`/ext/course-map/lectures/${lecture}`);
-}
-
+/**
+ * `/ext/course-map` — the course this Space imported.
+ *
+ * The outline itself is `courses/md/index.md` written by
+ * `scripts/course_md_export.py`: modules, lecture tables and cluster counters
+ * all come from that file, so the same text opens in any editor. This page
+ * keeps only what Markdown cannot hold — the header, the switch to the concept
+ * graph and the learner's own progress.
+ */
 export function CourseMapPage() {
   const { i18n } = useTranslation();
   const copy = courseMapCopy(i18n.language);
   const [course, setCourse] = useState<CourseMapOverview | null>(null);
+  const [doc, setDoc] = useState("");
   const [unconfigured, setUnconfigured] = useState(false);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
-  const [filter, setFilter] = useState<Filter>("all");
   const [revision, setRevision] = useState(0);
 
   useEffect(() => {
     let active = true;
     setLoading(true);
     void fetchCourseMap()
-      .then((body) => {
+      .then(async (body) => {
         if (!active) return;
-        if (body.configured) {
-          setCourse(body);
-          setUnconfigured(false);
-        } else {
+        if (!body.configured) {
           setCourse(null);
           setUnconfigured(true);
+          return;
         }
-        setError("");
+        setCourse(body);
+        setUnconfigured(false);
+        // A course can be imported before it is exported to Markdown; that is
+        // a missing file to explain, not a page that failed to load.
+        const text = await fetchCourseDoc(OUTLINE_DOC).catch(() => "");
+        if (active) setDoc(text);
       })
       .catch((caught: unknown) => {
         if (!active) return;
@@ -84,30 +71,6 @@ export function CourseMapPage() {
   }, [revision]);
 
   const retry = useCallback(() => setRevision((value) => value + 1), []);
-
-  /** Modules in course order, then any lecture the modules forgot. */
-  const groups = useMemo(() => {
-    if (!course) return [];
-    const byNumber = new Map(course.lectures.map((row) => [row.n, row]));
-    const placed = new Set<number>();
-    const out: { id: string; name: string; nameEn: string; rows: CourseLectureSummary[] }[] = [];
-    const push = (module: CourseModule) => {
-      const rows: CourseLectureSummary[] = [];
-      for (const number of module.lectures) {
-        const row = byNumber.get(number);
-        if (!row) continue;
-        placed.add(number);
-        if (matches(row, filter)) rows.push(row);
-      }
-      if (rows.length) out.push({ id: module.id, name: module.name, nameEn: module.name_en, rows });
-    };
-    course.modules.forEach(push);
-    const rest = course.lectures.filter((row) => !placed.has(row.n) && matches(row, filter));
-    if (rest.length) {
-      out.push({ id: "rest", name: copy.otherModule, nameEn: "", rows: rest });
-    }
-    return out;
-  }, [copy.otherModule, course, filter]);
 
   if (loading && !course) {
     return (
@@ -155,7 +118,6 @@ export function CourseMapPage() {
   }
 
   const { course: identity, stats, progress, papers } = course;
-  const statusLabel = (status: LectureStatus) => copy.status[status];
 
   return (
     <FeaturePage>
@@ -195,7 +157,7 @@ export function CourseMapPage() {
         copy={copy}
       />
 
-      <div className="mb-6 rounded-xl border border-[var(--border)] bg-[var(--card)] p-4">
+      <div className="mb-6 min-w-0 rounded-xl border border-[var(--border)] bg-[var(--card)] p-4">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
           <p className="text-sm font-medium text-[var(--foreground)]">
             {fill(copy.doneCount, { done: progress.done, total: progress.total })}
@@ -234,103 +196,12 @@ export function CourseMapPage() {
         </dl>
       </div>
 
-      <div className="mb-5 flex flex-wrap items-center gap-1.5">
-        {FILTER_ORDER.map((value) => {
-          const labels: Record<Filter, string> = {
-            all: copy.filterAll,
-            slides: copy.filterSlides,
-            active: copy.filterActive,
-            done: copy.filterDone,
-            new: copy.filterNew,
-          };
-          const active = filter === value;
-          return (
-            <button
-              key={value}
-              type="button"
-              onClick={() => setFilter(value)}
-              aria-pressed={active}
-              className={`rounded-full border px-2.5 py-1 text-xs transition-colors ${
-                active
-                  ? "border-[var(--foreground)]/25 bg-[var(--foreground)] text-[var(--background)]"
-                  : "border-[var(--border)] text-[var(--muted-foreground)] hover:bg-[var(--muted)]"
-              }`}
-            >
-              {labels[value]}
-            </button>
-          );
-        })}
-      </div>
-
-      {groups.length === 0 ? (
-        <p className="py-10 text-center text-sm text-[var(--muted-foreground)]">{copy.noMatches}</p>
+      {doc ? (
+        <CourseMarkdown content={doc} path={OUTLINE_DOC} />
       ) : (
-        <div className="space-y-7">
-          {groups.map((group) => (
-            <section key={group.id}>
-              <h2 className={`${PAGE_SECTION_TITLE_CLASS} mb-2`}>
-                {group.name}
-                {group.nameEn && group.nameEn !== group.name ? (
-                  <span className="ml-2 text-[11px] font-normal text-[var(--muted-foreground)]">
-                    {group.nameEn}
-                  </span>
-                ) : null}
-              </h2>
-              <ul className="divide-y divide-[var(--border)] overflow-hidden rounded-xl border border-[var(--border)] bg-[var(--card)]">
-                {group.rows.map((row) => (
-                  <li key={row.n}>
-                    <Link
-                      href={lectureHref(row.n)}
-                      className="flex flex-wrap items-center gap-x-3 gap-y-1.5 px-3.5 py-2.5 transition-colors hover:bg-[var(--muted)]/60"
-                    >
-                      <span className="w-9 shrink-0 font-mono text-[12px] text-[var(--muted-foreground)]">
-                        L{String(row.n).padStart(2, "0")}
-                      </span>
-                      <span className="min-w-0 flex-1">
-                        <span className="block truncate text-[13.5px] font-medium text-[var(--foreground)]">
-                          {row.zh || row.title}
-                        </span>
-                        {row.zh && row.title ? (
-                          <span className="block truncate text-[11.5px] text-[var(--muted-foreground)]">
-                            {row.title}
-                          </span>
-                        ) : null}
-                      </span>
-                      <span className="flex flex-wrap items-center gap-1.5">
-                        {row.video_url ? (
-                          <Badge icon={BADGE_ICONS.video}>{copy.badgeVideo}</Badge>
-                        ) : null}
-                        {row.slide_pages ? (
-                          <Badge icon={BADGE_ICONS.slides}>
-                            {row.slide_pages} {copy.badgeSlides}
-                          </Badge>
-                        ) : null}
-                        {row.readings ? (
-                          <Badge icon={BADGE_ICONS.readings}>
-                            {row.readings} {copy.badgeReadings}
-                          </Badge>
-                        ) : null}
-                        {row.quiz_count ? (
-                          <Badge icon={BADGE_ICONS.quiz}>
-                            {row.quiz_count} {copy.badgeQuiz}
-                          </Badge>
-                        ) : null}
-                        {row.mastery_topic_id ? (
-                          <Badge icon={BADGE_ICONS.mastery}>{copy.badgeMastery}</Badge>
-                        ) : null}
-                      </span>
-                      {row.date ? (
-                        <span className="shrink-0 text-[11px] text-[var(--muted-foreground)]">
-                          {row.date}
-                        </span>
-                      ) : null}
-                      <StatusPill status={row.status} label={statusLabel(row.status)} />
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            </section>
-          ))}
+        <div className="rounded-xl border border-dashed border-[var(--border)] px-6 py-10 text-center">
+          <p className="text-sm text-[var(--foreground)]">{copy.mdMissing}</p>
+          <p className="mt-2 text-xs text-[var(--muted-foreground)]">{copy.mdMissingHint}</p>
         </div>
       )}
     </FeaturePage>
