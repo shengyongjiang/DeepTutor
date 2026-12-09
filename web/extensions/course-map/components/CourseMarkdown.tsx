@@ -49,9 +49,18 @@ export function courseDocRoute(href: string, from: string): string | null {
   return null;
 }
 
-/** Drop the document's own H1: the page header already names the page. */
-export function withoutTitle(content: string): string {
-  return content.replace(/^#\s+.*(?:\r?\n)+/, "");
+const FRONTMATTER = /^---\r?\n[\s\S]*?\r?\n---(?:\r?\n)+/;
+const FIRST_TITLE = /^#\s+.*(?:\r?\n)+/;
+
+/**
+ * The document's body: no YAML frontmatter and no H1.
+ *
+ * The frontmatter is metadata for other tools (counters, slug, semester) and
+ * the page header already shows the title, so rendering either would print the
+ * same facts twice — or, for `---`, print the block as prose.
+ */
+export function documentBody(content: string): string {
+  return content.replace(FRONTMATTER, "").replace(FIRST_TITLE, "");
 }
 
 const LINK_CLASS = "text-[var(--primary)] underline decoration-[var(--primary)]/30 underline-offset-2 hover:decoration-[var(--primary)]";
@@ -180,7 +189,7 @@ export function CourseMarkdown({
           },
         }}
       >
-        {withoutTitle(content)}
+        {documentBody(content)}
       </ReactMarkdown>
     </div>
   );

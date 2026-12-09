@@ -191,15 +191,10 @@ export function LectureHubPage({ lecture: lectureNumber }: { lecture: number }) 
         </span>
       </div>
 
+      {/* The English title, module and date are the Markdown file's first
+          lines; repeating them here printed each fact twice. */}
       <PageHeader
         title={`L${String(lecture.n).padStart(2, "0")} · ${lecture.zh || lecture.title}`}
-        description={lecture.zh && lecture.title ? lecture.title : undefined}
-        meta={
-          <span className="flex flex-wrap items-center gap-2 text-xs text-[var(--muted-foreground)]">
-            {lecture.module ? <span>{lecture.module}</span> : null}
-            {lecture.date ? <span>· {lecture.date}</span> : null}
-          </span>
-        }
         action={
           lecture.concepts.length ? (
             <Link

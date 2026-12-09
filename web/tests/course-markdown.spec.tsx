@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { courseDocRoute, withoutTitle } from "@/extensions/course-map/components/CourseMarkdown";
+import { courseDocRoute, documentBody } from "@/extensions/course-map/components/CourseMarkdown";
 
 /**
  * Links inside the export are relative files (`lectures/01.md`), because the
@@ -34,13 +34,17 @@ describe("courseDocRoute", () => {
   });
 });
 
-describe("withoutTitle", () => {
-  it("drops only the document's first H1", () => {
-    const text = "# 课程大纲\n\n正文\n\n# 另一个标题\n";
-    expect(withoutTitle(text)).toBe("正文\n\n# 另一个标题\n");
+describe("documentBody", () => {
+  it("drops the frontmatter and only the first H1", () => {
+    const text = '---\ntitle: "课程大纲"\nlectures: 19\n---\n\n# 课程大纲\n\n正文\n\n# 另一个标题\n';
+    expect(documentBody(text)).toBe("正文\n\n# 另一个标题\n");
   });
 
-  it("keeps a document that starts with something else", () => {
-    expect(withoutTitle("> 引用\n\n# 标题\n")).toBe("> 引用\n\n# 标题\n");
+  it("keeps a document without frontmatter", () => {
+    expect(documentBody("> 引用\n\n# 标题\n")).toBe("> 引用\n\n# 标题\n");
+  });
+
+  it("does not treat a thematic break as frontmatter", () => {
+    expect(documentBody("# 标题\n\n---\n\n正文\n")).toBe("---\n\n正文\n");
   });
 });
