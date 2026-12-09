@@ -6,6 +6,11 @@ vi.mock('next/navigation', () => ({ usePathname: () => '/learning', useSearchPar
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key, i18n: { language: 'en' } }) }))
 vi.mock('@/components/learning/LearningCreateMenu', () => ({ LearningCreateMenu: () => <button>Create learning</button> }))
 vi.mock('@/components/layout/AppShell', () => ({ useSidebarDrawer: () => null }))
+// This spec is about navigation, not about whether the Space has a course:
+// answering "no" here keeps the availability probe out of the render.
+vi.mock('@/extensions/course-map/availability', () => ({
+  useCourseMapAvailable: () => false,
+}))
 const mastery = vi.hoisted(() => ({ topics: [] as unknown[] }))
 const practice = vi.hoisted(() => ({
   rows: [

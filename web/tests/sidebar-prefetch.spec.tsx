@@ -11,6 +11,10 @@ const fixture = vi.hoisted(() => ({
   setCollapsed: vi.fn(),
 }));
 
+vi.mock("@/extensions/course-map/availability", () => ({
+  useCourseMapAvailable: () => false,
+}));
+
 vi.mock("@/hooks/useAuthStatus", () => ({
   useAuthStatus: () => ({
     enabled: false,

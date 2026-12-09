@@ -12,6 +12,11 @@ vi.mock('react-i18next', () => ({
   useTranslation: () => ({ t: (key: string) => key, i18n: { language: 'en' } }),
 }))
 vi.mock('@/components/layout/AppShell', () => ({ useSidebarDrawer: () => null }))
+// This spec is about navigation, not about whether the Space has a course:
+// answering "no" here keeps the availability probe out of the render.
+vi.mock('@/extensions/course-map/availability', () => ({
+  useCourseMapAvailable: () => false,
+}))
 const fixture = vi.hoisted(() => ({ sources: {} as LearningSources }))
 vi.mock('@/hooks/useLearningIndex', () => ({
   useLearningIndex: () => ({
