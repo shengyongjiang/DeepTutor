@@ -36,6 +36,7 @@ export interface CourseMapCopy {
   rawPdf: string;
   pages: string;
   openInReading: string;
+  openInReadingHint: string;
   notInReading: string;
   readingProgress: string;
   embedPdf: string;
@@ -133,6 +134,7 @@ const en: CourseMapCopy = {
   rawPdf: "Original PDF",
   pages: "{{count}} pages",
   openInReading: "Open in Immersive Reading",
+  openInReadingHint: "Read and ask — the PDF beside the chat",
   notInReading: "Not in Reading yet — opens the source PDF instead.",
   readingProgress: "Reading progress",
   embedPdf: "Embed the PDF",
@@ -235,6 +237,7 @@ const zh: CourseMapCopy = {
   rawPdf: "原始 PDF",
   pages: "{{count}} 页",
   openInReading: "在沉浸阅读中打开",
+  openInReadingHint: "边看边问：PDF 与对话并排",
   notInReading: "尚未加入沉浸阅读，先打开原始 PDF。",
   readingProgress: "阅读进度",
   embedPdf: "内嵌预览 PDF",

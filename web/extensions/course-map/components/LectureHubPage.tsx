@@ -161,6 +161,25 @@ export function LectureHubPage({ lecture: lectureNumber }: { lecture: number }) 
 
   const { lecture, navigation } = hub;
   const pdfHref = lecture.slides.path ? lectureSlidesPdfUrl(lecture.n) : "";
+  // Only a deck that was imported into the workspace can be read beside the
+  // chat; without both ids there is nowhere to go, so no button is drawn.
+  const readingHref =
+    lecture.slides.reading_material_id && lecture.slides.reading_workspace_id
+      ? readingMaterialRoute(lecture.slides.reading_workspace_id, lecture.slides.reading_material_id)
+      : "";
+  const readingEntry = readingHref ? (
+    <Link
+      href={readingHref}
+      className="mb-2 flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-0.5 rounded-lg bg-[var(--primary)] px-3 py-2 text-[12.5px] font-medium text-[var(--primary-foreground)] transition-opacity hover:opacity-90"
+    >
+      <span className="inline-flex min-w-0 items-center gap-1.5 break-words">
+        <MessageSquare size={12} /> {copy.openInReading}
+      </span>
+      <span className="min-w-0 break-words text-[11px] font-normal opacity-80">
+        {copy.openInReadingHint}
+      </span>
+    </Link>
+  ) : null;
 
   return (
     <FeaturePage>
@@ -299,6 +318,7 @@ export function LectureHubPage({ lecture: lectureNumber }: { lecture: number }) 
                 </a>
               }
             >
+              {readingEntry}
               <button
                 type="button"
                 onClick={() => setShowPdf((value) => !value)}
@@ -315,16 +335,19 @@ export function LectureHubPage({ lecture: lectureNumber }: { lecture: number }) 
                 />
               ) : null}
             </Card>
-          ) : lecture.slides.url ? (
+          ) : lecture.slides.url || readingHref ? (
             <Card title={copy.slides}>
-              <a
-                href={lecture.slides.url}
-                target="_blank"
-                rel="noreferrer noopener"
-                className="inline-flex items-center gap-1 text-[12px] text-[var(--foreground)] hover:underline"
-              >
-                {copy.rawPdf} <ExternalLink size={11} />
-              </a>
+              {readingEntry}
+              {lecture.slides.url ? (
+                <a
+                  href={lecture.slides.url}
+                  target="_blank"
+                  rel="noreferrer noopener"
+                  className="inline-flex items-center gap-1 text-[12px] text-[var(--foreground)] hover:underline"
+                >
+                  {copy.rawPdf} <ExternalLink size={11} />
+                </a>
+              ) : null}
             </Card>
           ) : null}
 

@@ -248,6 +248,35 @@ describe("LectureHubPage around the Markdown", () => {
     expect(frame).toHaveAttribute("src", DECK_HREF);
   });
 
+  it("opens the deck's own reading material beside the chat when it exists", async () => {
+    state.hub.lecture.slides.reading_workspace_id = "rw_deck";
+    state.hub.lecture.slides.reading_material_id = "mat_deck";
+    render(<LectureHubPage lecture={3} />);
+    await screen.findByText(new RegExp(LONG_TITLE));
+
+    const link = document.querySelector('a[href="/learning/reading/rw_deck?material=mat_deck"]');
+    expect(link).not.toBeNull();
+    expect(link).toHaveTextContent("Open in Immersive Reading");
+    // It belongs to the slide card, next to the PDF it opens beside the chat.
+    expect(link!.closest("section")).toHaveTextContent(/Slides/);
+    // In-app route: the reading companion replaces the page, not a new tab.
+    expect(link).not.toHaveAttribute("target");
+    // The raw PDF and the embed toggle stay exactly as they were.
+    expect(document.querySelector(`a[href="${DECK_HREF}"]`)).not.toBeNull();
+    expect(screen.getByRole("button", { name: /Embed the PDF/ })).toBeInTheDocument();
+  });
+
+  it("draws no reading button for a deck that was never imported", async () => {
+    render(<LectureHubPage lecture={3} />);
+    await screen.findByText(new RegExp(LONG_TITLE));
+
+    const slidesCard = screen.getByRole("heading", { name: /Slides/ }).closest("section");
+    expect(slidesCard).not.toBeNull();
+    expect(slidesCard!.querySelector('a[href^="/learning/reading/"]')).toBeNull();
+    expect(screen.queryByText("Open in Immersive Reading")).toBeNull();
+    expect(document.querySelector(`a[href="${DECK_HREF}"]`)).not.toBeNull();
+  });
+
   it("keeps the learner's controls in the shell", async () => {
     render(<LectureHubPage lecture={3} />);
     await screen.findByText(new RegExp(LONG_TITLE));
