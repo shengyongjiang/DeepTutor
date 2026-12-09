@@ -125,7 +125,8 @@ def test_notebook_add_md_creates_record(monkeypatch, tmp_path: Path) -> None:
     notebook = _fake_manager.create_notebook("Test Notebook")
 
     md_file = tmp_path / "sample.md"
-    md_file.write_text("# Hello\n\nThis is a test.", encoding="utf-8")
+    # Windows' text mode would otherwise store CRLF and the CLI reads raw bytes.
+    md_file.write_text("# Hello\n\nThis is a test.", encoding="utf-8", newline="\n")
 
     result = runner.invoke(
         app,
@@ -225,7 +226,7 @@ def test_notebook_replace_md_updates_record(monkeypatch, tmp_path: Path) -> None
     record_id = add_result["record"]["id"]
 
     new_md = tmp_path / "updated.md"
-    new_md.write_text("# Updated\n\nNew content here.", encoding="utf-8")
+    new_md.write_text("# Updated\n\nNew content here.", encoding="utf-8", newline="\n")
 
     result = runner.invoke(
         app,

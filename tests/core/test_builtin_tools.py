@@ -24,6 +24,22 @@ from deeptutor.tools.builtin import (
     WebSearchTool,
 )
 
+# `ExecTool` emits POSIX commands everywhere except Windows, where Python, GCC
+# and the PowerShell execution step are spelled differently. Reading the
+# command back through these per-host fragments keeps one assertion per
+# behaviour instead of a Windows-only failure for a difference the tool means
+# to make.
+if sys.platform == "win32":
+    PYTHON_COMMAND_PREFIX = "python .deeptutor\\exec_calls\\python_"
+    PYTHON_SOURCE_SUFFIX = "\\main.py"
+    CPP_COMMAND_PREFIX = "g++ -std=c++17 -O2 .deeptutor\\exec_calls\\cpp_"
+    CPP_OUTPUT_FRAGMENT = " -o .deeptutor\\exec_calls\\cpp_"
+else:
+    PYTHON_COMMAND_PREFIX = "python3 .deeptutor/exec_calls/python_"
+    PYTHON_SOURCE_SUFFIX = "/main.py"
+    CPP_COMMAND_PREFIX = "c++ -std=c++17 .deeptutor/exec_calls/cpp_"
+    CPP_OUTPUT_FRAGMENT = " -O2 -o .deeptutor/exec_calls/cpp_"
+
 
 def _install_module(
     monkeypatch: pytest.MonkeyPatch, fullname: str, **attrs: Any
@@ -169,8 +185,8 @@ async def test_exec_tool_runs_python_source_by_default(
 
     assert result.success is True
     assert result.metadata["language"] == "python"
-    assert captured["request"].command.startswith("python3 .deeptutor/exec_calls/python_")
-    assert captured["request"].command.endswith("/main.py")
+    assert captured["request"].command.startswith(PYTHON_COMMAND_PREFIX)
+    assert captured["request"].command.endswith(PYTHON_SOURCE_SUFFIX)
     assert captured["request"].env["PIP_TARGET"] == "/shared/python-packages"
 
 
@@ -469,7 +485,7 @@ async def test_exec_tool_runs_python_via_sandbox(tmp_path, monkeypatch: pytest.M
     class FakeSandboxService:
         async def run(self, request, *, user_id: str):
             assert user_id == "user-1"
-            assert request.command.startswith("python3 .deeptutor/exec_calls/python_")
+            assert request.command.startswith(PYTHON_COMMAND_PREFIX)
             run_dir = Path(request.workdir)
             assert run_dir == workdir
             source = next(run_dir.glob(".deeptutor/exec_calls/python_*/main.py"))
@@ -493,7 +509,7 @@ async def test_exec_tool_runs_python_via_sandbox(tmp_path, monkeypatch: pytest.M
     assert result.success is True
     assert "4" in result.content
     assert result.metadata["language"] == "python"
-    assert result.metadata["command"].startswith("python3 .deeptutor/exec_calls/python_")
+    assert result.metadata["command"].startswith(PYTHON_COMMAND_PREFIX)
     # The program-generated file surfaces; the source file we wrote is filtered.
     artifact_names = [row["filename"] for row in result.metadata["artifacts"]]
     assert "result.txt" in artifact_names
@@ -559,8 +575,8 @@ async def test_exec_tool_compiles_cpp(tmp_path, monkeypatch: pytest.MonkeyPatch)
     )
 
     assert result.success is True
-    assert captured["command"].startswith("c++ -std=c++17 .deeptutor/exec_calls/cpp_")
-    assert " -O2 -o .deeptutor/exec_calls/cpp_" in captured["command"]
+    assert captured["command"].startswith(CPP_COMMAND_PREFIX)
+    assert CPP_OUTPUT_FRAGMENT in captured["command"]
 
 
 def test_exec_tool_uses_windows_shell_syntax(monkeypatch: pytest.MonkeyPatch) -> None:
