@@ -116,6 +116,10 @@ for (const layout of ['classic', 'modern'] as const) {
   test(`${layout}: the tray does not intercept the bottom of composer buttons`, async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 })
     await page.emulateMedia({ reducedMotion: 'reduce' })
+    // Use a browser that has already dismissed the promotion to isolate the tray.
+    await page.addInitScript(() => {
+      localStorage.setItem('deeptutor.modelgo_sidebar_promo_dismissed_v1', '1')
+    })
     await openConversation(page, layout)
     await expect(page.locator('html')).toHaveAttribute('data-ui-layout', layout)
 
@@ -134,6 +138,28 @@ for (const layout of ['classic', 'modern'] as const) {
     }
   })
 }
+
+test('the ModelGo promotion stays clear of the chat composer', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await openConversation(page)
+
+  const surface = page.locator('.dt-composer-surface')
+  await surface.locator('textarea').fill('A draft')
+  await expect(surface.getByRole('button', { name: 'Send', exact: true })).toBeEnabled()
+
+  // The card floats over the composer's bottom right corner, so a chat route
+  // renders no promotion at all: there is nothing left to dismiss, and so
+  // nothing that can shift the composer when it goes.
+  const card = page.getByRole('region', { name: 'ModelGo is ready!' })
+  await expect(card).toHaveCount(0)
+
+  // Every other route still offers it; dismissing it there keeps working.
+  await page.goto('/learning', { waitUntil: 'domcontentloaded' })
+  await expect(card).toBeVisible()
+  await card.getByRole('button', { name: 'Dismiss' }).click()
+  await expect(card).toBeHidden()
+})
 
 test('an inline answer card attaches to the next message', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 })

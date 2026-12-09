@@ -4,6 +4,7 @@ import asyncio
 from contextlib import suppress
 from types import SimpleNamespace
 from typing import Any
+from unittest.mock import AsyncMock
 
 import pytest
 
@@ -257,29 +258,27 @@ async def test_stalled_connection_raises_transport_error(
 async def test_incomplete_stream_resets_idle_timeout_for_each_chunk(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    # The whole stream outlasts the idle window while every single gap stays an
-    # order of magnitude below it, so only a per-chunk reset can finish the
-    # turn. The margins are deliberately wide: the Windows runner stalled far
-    # past a 10 ms sleep and turned a 30 ms window into a timeout.
-    idle_timeout = 0.5
-    gap = 0.05
-    letters = list("abcdefghijklmnopqrst")
-    assert len(letters) * gap > idle_timeout
+    idle_timeout = 30.0
     monkeypatch.setattr(labeled_step_module, "_STREAM_IDLE_TIMEOUT_S", idle_timeout)
-
-    class SlowStream(_Stream):
-        async def __anext__(self) -> SimpleNamespace:
-            await asyncio.sleep(gap)
-            return await super().__anext__()
-
-    stream = SlowStream([_chunk("``THINK``\n")] + [_chunk(letter) for letter in letters])
+    wait_for = AsyncMock(wraps=asyncio.wait_for)
+    monkeypatch.setattr(
+        labeled_step_module,
+        "asyncio",
+        SimpleNamespace(wait_for=wait_for, TimeoutError=asyncio.TimeoutError),
+    )
+    chunks = [_chunk(text) for text in ["``THINK``\n", "a", "b", "c", "d"]]
+    stream = _Stream(chunks)
 
     result = await asyncio.wait_for(
-        _run_step(_Client([stream]), UsageTracker(model="gpt-test")), timeout=10
+        _run_step(_Client([stream]), UsageTracker(model="gpt-test")), timeout=5
     )
 
+    # Opening the stream and each read, including the EOF probe, get a full budget.
+    assert [call.kwargs["timeout"] for call in wait_for.await_args_list] == [idle_timeout] * (
+        len(chunks) + 2
+    )
     assert result.label == "THINK"
-    assert result.text == "".join(letters)
+    assert result.text == "abcd"
     assert not result.stream_idle_timeout
     assert stream.closed
 

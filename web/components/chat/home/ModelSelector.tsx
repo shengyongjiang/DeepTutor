@@ -397,20 +397,6 @@ export default function ModelSelector({
     linger();
   }, [clearFlyoutTimer, linger]);
 
-  // Opening and closing both go through here so the reasoning flyout is
-  // dropped in the same event that closes the menu, instead of an effect that
-  // would setState after the commit and cascade a second render.
-  const toggleMenu = useCallback(
-    (next: boolean) => {
-      if (!next) {
-        clearFlyoutTimer();
-        setHoveredFlyout(null);
-      }
-      setOpen(next);
-    },
-    [clearFlyoutTimer],
-  );
-
   useEffect(() => clearFlyoutTimer, [clearFlyoutTimer]);
 
   useOutsideClick(rootRef, open, closeMenu);
@@ -496,12 +482,12 @@ export default function ModelSelector({
           type="button"
           disabled={disabled}
           onClick={() => {
+            if (open) closeMenu();
             if (canRefresh) {
-              toggleMenu(false);
               onRefresh?.();
-              return;
+            } else if (!open) {
+              setOpen(true);
             }
-            toggleMenu(!open);
           }}
           aria-label={canRefresh ? t("Refresh models") : t("Select model")}
           aria-expanded={open}
