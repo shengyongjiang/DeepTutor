@@ -244,6 +244,17 @@ def test_a_lecture_without_a_deck_or_readings_says_so(tmp_path: Path) -> None:
     assert "| 幻灯片 | Lecture 03 slides · 10 页 |" in rendered
 
 
+def test_a_lecture_without_a_deck_page_count_does_not_claim_zero(tmp_path: Path) -> None:
+    home = tmp_path / "space"
+    document = json.loads(json.dumps(COURSE))
+    document["lectures"][2]["slides"]["pages"] = 0
+    exported = course(home, document)
+    rendered = exporter.render_lecture(exported, exported.by_number[3])
+
+    assert "| 幻灯片 | Lecture 03 slides |" in rendered
+    assert "0 页" not in rendered
+
+
 # --------------------------------------------------------------------------- #
 # writing
 # --------------------------------------------------------------------------- #

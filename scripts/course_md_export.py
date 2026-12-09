@@ -405,7 +405,7 @@ def render_lecture(course: Course, lecture: dict[str, Any]) -> str:
         deck_link = (
             f"[{_cell(deck_label)}]({slides['url']})" if slides.get("url") else _cell(deck_label)
         )
-        out.append(f"| 幻灯片 | {deck_link} · {pages} 页 |")
+        out.append(f"| 幻灯片 | {deck_link}{f' · {pages} 页' if pages else ''} |")
     else:
         out.append("| 幻灯片 | — |")
     required = sum(1 for row in readings if row.get("required"))
@@ -449,7 +449,8 @@ def render_lecture(course: Course, lecture: dict[str, Any]) -> str:
 
     # -- slides -------------------------------------------------------------
     if slides:
-        out += ["## 幻灯片", "", f"**{deck_label}** · {pages} 页", ""]
+        count = f" · {pages} 页" if pages else ""
+        out += ["## 幻灯片", "", f"**{deck_label}**{count}", ""]
         if slides.get("url"):
             out.append(f"- [在线打开 / 下载 PDF]({slides['url']})")
         if slides.get("path"):
