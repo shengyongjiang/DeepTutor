@@ -252,6 +252,33 @@ export function lectureSlidesPdfUrl(lecture: number): string {
   return scopedUrl(`${BASE}/lectures/${lecture}/pdf`, activeWorkspaceId());
 }
 
+export type CourseDocKind = "outline" | "lecture" | "concepts" | "doc";
+
+/** One file of the course's Markdown export (``scripts/course_md_export.py``). */
+export interface CourseDocFile {
+  path: string;
+  title: string;
+  kind: CourseDocKind;
+  lecture: number | null;
+}
+
+/** `lectures/03.md` — the export's file name for one lecture. */
+export function lectureDocPath(lecture: number): string {
+  return `lectures/${String(lecture).padStart(2, "0")}.md`;
+}
+
+/** One file's raw Markdown text, as written by the exporter. */
+export async function fetchCourseDoc(path: string): Promise<string> {
+  const response = await apiFetch(
+    scopedUrl(`${BASE}/md?path=${encodeURIComponent(path)}`, activeWorkspaceId()),
+    { cache: "no-store" },
+  );
+  if (!response.ok) {
+    throw new Error(`Request failed: ${response.status}`);
+  }
+  return response.text();
+}
+
 export type ConceptLevel = 0 | 1 | 2 | 3;
 
 export interface ConceptCluster {

@@ -24,47 +24,28 @@ export interface CourseMapCopy {
   papers: string;
   quizQuestions: string;
   doneCount: string;
-  filterAll: string;
-  filterSlides: string;
-  filterActive: string;
-  filterDone: string;
-  filterNew: string;
   noMatches: string;
-  otherModule: string;
-  badgeVideo: string;
-  badgeSlides: string;
-  badgeReadings: string;
-  badgeQuiz: string;
-  badgeMastery: string;
   status: Record<LectureStatus, string>;
   paperStatus: Record<PaperStatus, string>;
   lecture: string;
   previous: string;
   next: string;
-  videos: string;
-  officialVideo: string;
-  chineseDub: string;
-  englishAudio: string;
   markWatched: string;
   watched: string;
   slides: string;
-  slidesLabel: string;
-  copyOutline: string;
-  outlineCopied: string;
   rawPdf: string;
-  outlineEmpty: string;
-  readings: string;
-  required: string;
-  optional: string;
   pages: string;
   openInReading: string;
-  openExternal: string;
   notInReading: string;
+  readingProgress: string;
+  embedPdf: string;
+  hidePdf: string;
+  mdMissing: string;
+  mdMissingHint: string;
   checks: string;
   checkVideo: string;
   checkSlides: string;
   checkNotes: string;
-  checkRepo: string;
   nativeLoop: string;
   nativeLoopHint: string;
   masteryTopic: string;
@@ -74,9 +55,7 @@ export interface CourseMapCopy {
   chat: string;
   missing: string;
   concepts: string;
-  conceptJump: string;
   saveFailed: string;
-  saved: string;
   rating: string;
   clearRating: string;
   // -- concept graph (`/ext/course-map/concepts`) ------------------------------------ //
@@ -114,11 +93,9 @@ export interface CourseMapCopy {
   aiGuidedLecture: string;
   noMasteryTopic: string;
   conceptSearch: string;
-  conceptLevelFilter: string;
   conceptTable: string;
   conceptMissingPage: string;
   saving: string;
-  graphFocus: string;
   openConceptGraph: string;
 }
 
@@ -139,18 +116,7 @@ const en: CourseMapCopy = {
   papers: "Papers",
   quizQuestions: "Questions",
   doneCount: "{{done}} / {{total}} done",
-  filterAll: "All",
-  filterSlides: "With slides",
-  filterActive: "In progress & blocked",
-  filterDone: "Done",
-  filterNew: "Not started",
   noMatches: "No lecture matches this filter.",
-  otherModule: "Other lectures",
-  badgeVideo: "video",
-  badgeSlides: "slides",
-  badgeReadings: "readings",
-  badgeQuiz: "questions",
-  badgeMastery: "mastery",
   status: { new: "Not started", doing: "In progress", done: "Done", blocked: "Blocked" },
   paperStatus: {
     unread: "Unread",
@@ -161,30 +127,23 @@ const en: CourseMapCopy = {
   lecture: "Lecture",
   previous: "Previous",
   next: "Next",
-  videos: "Videos",
-  officialVideo: "Official video",
-  chineseDub: "Chinese dub",
-  englishAudio: "English audio",
   markWatched: "Mark as watched",
   watched: "Watched",
   slides: "Slides",
-  slidesLabel: "Slides",
-  copyOutline: "Copy outline",
-  outlineCopied: "Outline copied",
   rawPdf: "Original PDF",
-  outlineEmpty: "This lecture's deck has no per-page outline.",
-  readings: "Readings & assignments",
-  required: "Required",
-  optional: "Optional",
   pages: "{{count}} pages",
   openInReading: "Open in Immersive Reading",
-  openExternal: "Open link",
   notInReading: "Not in Reading yet — opens the source PDF instead.",
+  readingProgress: "Reading progress",
+  embedPdf: "Embed the PDF",
+  hidePdf: "Hide the PDF",
+  mdMissing: "This course has not been exported to Markdown yet.",
+  mdMissingHint:
+    "Run scripts/course_md_export.py --space <space id>, then reload this page.",
   checks: "This lecture's checklist",
   checkVideo: "Watched the video",
   checkSlides: "Went through the slides",
   checkNotes: "Wrote notes",
-  checkRepo: "From the course repo",
   nativeLoop: "DeepTutor study loop",
   nativeLoopHint: "Everything this lecture generated lives here.",
   masteryTopic: "Mastery topic",
@@ -194,9 +153,7 @@ const en: CourseMapCopy = {
   chat: "Chat",
   missing: "not imported",
   concepts: "Key concepts",
-  conceptJump: "Jump to slide",
   saveFailed: "That change could not be saved.",
-  saved: "Saved",
   rating: "Rating",
   clearRating: "Clear rating",
   conceptGraph: "Concept Graph",
@@ -240,11 +197,9 @@ const en: CourseMapCopy = {
   aiGuidedLecture: "Guided learning for this lecture",
   noMasteryTopic: "No mastery topic imported for this lecture.",
   conceptSearch: "Search",
-  conceptLevelFilter: "Mastery",
   conceptTable: "Concept",
   conceptMissingPage: "No slide page recorded",
   saving: "Saving…",
-  graphFocus: "Focus in the concept graph",
   openConceptGraph: "Open the concept graph",
 };
 
@@ -263,18 +218,7 @@ const zh: CourseMapCopy = {
   papers: "论文与作业",
   quizQuestions: "题目",
   doneCount: "{{done}} / {{total}} 已完成",
-  filterAll: "全部",
-  filterSlides: "有 Slides",
-  filterActive: "进行中与卡点",
-  filterDone: "已完成",
-  filterNew: "未开始",
   noMatches: "没有讲次符合这个筛选。",
-  otherModule: "其他讲次",
-  badgeVideo: "视频",
-  badgeSlides: "幻灯片",
-  badgeReadings: "阅读",
-  badgeQuiz: "题",
-  badgeMastery: "掌握",
   status: { new: "未开始", doing: "进行中", done: "已完成", blocked: "卡点" },
   paperStatus: {
     unread: "未读",
@@ -285,30 +229,22 @@ const zh: CourseMapCopy = {
   lecture: "讲",
   previous: "上一讲",
   next: "下一讲",
-  videos: "视频区",
-  officialVideo: "官方视频",
-  chineseDub: "中文配音",
-  englishAudio: "英文原声",
   markWatched: "标记看完",
   watched: "已看完",
   slides: "幻灯片",
-  slidesLabel: "幻灯片",
-  copyOutline: "复制大纲",
-  outlineCopied: "已复制大纲",
   rawPdf: "原始 PDF",
-  outlineEmpty: "这一讲的幻灯片没有逐页大纲。",
-  readings: "本讲阅读资料与作业",
-  required: "必读",
-  optional: "选读",
   pages: "{{count}} 页",
   openInReading: "在沉浸阅读中打开",
-  openExternal: "打开链接",
   notInReading: "尚未加入沉浸阅读，先打开原始 PDF。",
+  readingProgress: "阅读进度",
+  embedPdf: "内嵌预览 PDF",
+  hidePdf: "收起 PDF",
+  mdMissing: "这门课还没有导出 Markdown。",
+  mdMissingHint: "先运行 scripts/course_md_export.py --space <空间 id>，再刷新本页。",
   checks: "本讲打卡",
   checkVideo: "看完视频",
   checkSlides: "过完 Slides",
   checkNotes: "整理笔记",
-  checkRepo: "课程仓库清单",
   nativeLoop: "DeepTutor 原生学习闭环",
   nativeLoopHint: "这一讲产出的东西都在这里。",
   masteryTopic: "掌握路径",
@@ -318,9 +254,7 @@ const zh: CourseMapCopy = {
   chat: "对话",
   missing: "未导入",
   concepts: "本讲核心概念",
-  conceptJump: "跳到幻灯片",
   saveFailed: "这次修改没有保存成功。",
-  saved: "已保存",
   rating: "评分",
   clearRating: "清除评分",
   conceptGraph: "概念图谱",
@@ -358,11 +292,9 @@ const zh: CourseMapCopy = {
   aiGuidedLecture: "本讲 AI 带学",
   noMasteryTopic: "这一讲还没有导入掌握主题。",
   conceptSearch: "搜索",
-  conceptLevelFilter: "掌握度",
   conceptTable: "概念",
   conceptMissingPage: "没有记录幻灯片页码",
   saving: "正在保存…",
-  graphFocus: "在概念图谱中定位",
   openConceptGraph: "打开概念图谱",
 };
 
@@ -370,15 +302,6 @@ export function courseMapCopy(language: string): CourseMapCopy {
   return language.toLowerCase().startsWith("zh") ? zh : en;
 }
 
-/** 4200 → "1h 10m", 480 → "8m". */
-export function formatDuration(seconds: number): string {
-  if (!seconds) return "";
-  const hours = Math.floor(seconds / 3600);
-  const minutes = Math.round((seconds % 3600) / 60);
-  if (hours && minutes) return `${hours}h ${minutes}m`;
-  if (hours) return `${hours}h`;
-  return `${minutes}m`;
-}
 
 export function fill(template: string, values: Record<string, string | number>): string {
   return template.replace(/\{\{(\w+)\}\}/g, (match, key: string) =>

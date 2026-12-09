@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { useTranslation } from "react-i18next";
 import {
@@ -10,8 +10,8 @@ import {
   Check,
   ChevronLeft,
   ChevronRight,
-  Copy,
   ExternalLink,
+  FileText,
   GraduationCap,
   MessageSquare,
   Network,
@@ -20,81 +20,66 @@ import {
   Star,
   Target,
 } from "lucide-react";
-import {
-  FeaturePage,
-  PAGE_SECTION_TITLE_CLASS,
-  PageHeader,
-} from "@/components/layout/FeaturePage";
+import { FeaturePage, PageHeader } from "@/components/layout/FeaturePage";
 import { notebookRoute } from "@/lib/resource-routes";
 import { masteryTopicRoute, practiceRoute } from "@/lib/learning-routes";
 import { scopedUrl } from "@/lib/workspace-scope";
 import {
+  fetchCourseDoc,
   fetchLectureHub,
+  lectureDocPath,
   lectureSlidesPdfUrl,
   patchLectureProgress,
   patchPaperProgress,
   readingMaterialRoute,
-  type CourseConcept,
   type CourseReading,
   type LectureHub,
   type LectureProgress,
   type LectureStatus,
   type PaperStatus,
 } from "@/extensions/course-map/api";
-import { courseMapCopy, fill, formatDuration } from "./copy";
-import { Badge, Card, StatusPill } from "./ui";
-
-const YOUTUBE_LABEL = "YouTube";
+import { CourseMarkdown } from "./CourseMarkdown";
+import { courseMapCopy, fill } from "./copy";
+import { Card } from "./ui";
 
 const STATUS_ORDER: LectureStatus[] = ["new", "doing", "done", "blocked"];
 const PAPER_STATUS_ORDER: PaperStatus[] = ["unread", "read", "reread", "skip"];
 
-/** Primary target for one slide page: native Reading, else the source PDF. */
-function slideLinks(
-  hub: LectureHub,
-  page: number,
-): { primary: string; secondary: string } {
-  const { slides } = hub.lecture;
-  const reading =
-    slides.reading_material_id && slides.reading_workspace_id
-      ? readingMaterialRoute(slides.reading_workspace_id, slides.reading_material_id, page)
-      : "";
-  const pdf = slides.path ? `${lectureSlidesPdfUrl(hub.lecture.n)}#page=${page}` : "";
-  const external = slides.url || "";
-  if (reading) return { primary: reading, secondary: pdf || external };
-  return { primary: pdf || external, secondary: pdf && external ? external : "" };
-}
-
-function readingTarget(row: CourseReading): string {
-  if (row.reading_material_id && row.reading_workspace_id) {
-    return readingMaterialRoute(row.reading_workspace_id, row.reading_material_id);
-  }
-  return row.url || "";
-}
-
+/**
+ * `/ext/course-map/lectures/[n]` — one lecture.
+ *
+ * Video, deck, per-page outline, readings and concepts are the Markdown file
+ * `lectures/NN.md`; this page renders it and keeps the controls that are the
+ * learner's state rather than the course's content: status, watched/slides/
+ * notes flags, reading progress, and the links into Mastery, Practice and the
+ * Notebook. The slide PDF is served as-is — linked, and embedded on request —
+ * never converted.
+ */
 export function LectureHubPage({ lecture: lectureNumber }: { lecture: number }) {
   const { i18n } = useTranslation();
   const copy = courseMapCopy(i18n.language);
   const [hub, setHub] = useState<LectureHub | null>(null);
+  const [doc, setDoc] = useState("");
   const [progress, setProgress] = useState<LectureProgress | null>(null);
   const [readings, setReadings] = useState<CourseReading[]>([]);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
   const [notice, setNotice] = useState("");
   const [revision, setRevision] = useState(0);
-  const [copied, setCopied] = useState(false);
-  const [openConcept, setOpenConcept] = useState<string>("");
+  const [showPdf, setShowPdf] = useState(false);
 
   useEffect(() => {
     let active = true;
     setLoading(true);
     void fetchLectureHub(lectureNumber)
-      .then((body) => {
+      .then(async (body) => {
         if (!active) return;
         setHub(body);
         setProgress(body.progress);
         setReadings(body.lecture.readings);
         setError("");
+        const text = await fetchCourseDoc(lectureDocPath(lectureNumber)).catch(() => "");
+        if (active) setDoc(text);
       })
       .catch((caught: unknown) => {
         if (!active) return;
@@ -127,9 +112,7 @@ export function LectureHubPage({ lecture: lectureNumber }: { lecture: number }) 
 
   const savePaper = useCallback(
     (paperId: string, patch: { status?: PaperStatus; rating?: number }) => {
-      setReadings((rows) =>
-        rows.map((row) => (row.id === paperId ? { ...row, ...patch } : row)),
-      );
+      setReadings((rows) => rows.map((row) => (row.id === paperId ? { ...row, ...patch } : row)));
       setNotice("");
       void patchPaperProgress(paperId, patch)
         .then((result) => {
@@ -148,30 +131,6 @@ export function LectureHubPage({ lecture: lectureNumber }: { lecture: number }) 
     },
     [copy.saveFailed],
   );
-
-  /** Outline grouped by the deck's own sections, in page order. */
-  const outlineGroups = useMemo(() => {
-    const rows = hub?.lecture.slides.outline ?? [];
-    const groups: { section: string; rows: typeof rows }[] = [];
-    for (const row of rows) {
-      const section = (row.section || "").trim();
-      const last = groups[groups.length - 1];
-      if (!last || last.section !== section) groups.push({ section, rows: [row] });
-      else last.rows.push(row);
-    }
-    return groups;
-  }, [hub]);
-
-  const copyOutline = useCallback(() => {
-    if (!hub) return;
-    const text = hub.lecture.slides.outline
-      .map((row) => `p.${row.p}\t${row.section ? `${row.section} · ` : ""}${row.title}`)
-      .join("\n");
-    void navigator.clipboard.writeText(text).then(() => {
-      setCopied(true);
-      window.setTimeout(() => setCopied(false), 1800);
-    });
-  }, [hub]);
 
   if (loading && !hub) {
     return (
@@ -201,17 +160,11 @@ export function LectureHubPage({ lecture: lectureNumber }: { lecture: number }) 
   }
 
   const { lecture, navigation } = hub;
-  const slides = lecture.slides;
-  const deckLink = slides.reading_material_id && slides.reading_workspace_id
-    ? readingMaterialRoute(slides.reading_workspace_id, slides.reading_material_id)
-    : slides.path
-      ? lectureSlidesPdfUrl(lecture.n)
-      : slides.url || "";
-  const savedNotice = notice;
+  const pdfHref = lecture.slides.path ? lectureSlidesPdfUrl(lecture.n) : "";
 
   return (
     <FeaturePage>
-      <div className="mb-5 flex flex-wrap items-center gap-4 text-xs">
+      <div className="mb-5 flex min-w-0 flex-wrap items-center gap-4 text-xs">
         <Link
           href={scopedUrl("/ext/course-map")}
           className="inline-flex items-center gap-1.5 text-[var(--muted-foreground)] hover:text-[var(--foreground)]"
@@ -238,18 +191,23 @@ export function LectureHubPage({ lecture: lectureNumber }: { lecture: number }) 
         </span>
       </div>
 
+      {/* The English title, module and date are the Markdown file's first
+          lines; repeating them here printed each fact twice. */}
       <PageHeader
         title={`L${String(lecture.n).padStart(2, "0")} · ${lecture.zh || lecture.title}`}
-        description={lecture.zh && lecture.title ? lecture.title : undefined}
-        meta={
-          <span className="flex flex-wrap items-center gap-2 text-xs text-[var(--muted-foreground)]">
-            {lecture.module ? <span>{lecture.module}</span> : null}
-            {lecture.date ? <span>· {lecture.date}</span> : null}
-          </span>
+        action={
+          lecture.concepts.length ? (
+            <Link
+              href={scopedUrl("/ext/course-map/concepts")}
+              className="inline-flex items-center gap-1 rounded-lg border border-[var(--border)] px-3 py-1.5 text-xs text-[var(--foreground)] hover:bg-[var(--muted)]"
+            >
+              <Network size={13} /> {copy.openConceptGraph}
+            </Link>
+          ) : null
         }
       />
 
-      <div className="mb-5 flex flex-wrap items-center gap-1.5">
+      <div className="mb-5 flex min-w-0 flex-wrap items-center gap-1.5">
         {STATUS_ORDER.map((status) => {
           const active = progress.status === status;
           return (
@@ -268,223 +226,21 @@ export function LectureHubPage({ lecture: lectureNumber }: { lecture: number }) 
             </button>
           );
         })}
-        {savedNotice ? (
-          <span className="ml-1 text-[11px] text-[var(--destructive)]">{savedNotice}</span>
+        {notice ? (
+          <span className="ml-1 text-[11px] text-[var(--destructive)]">{notice}</span>
         ) : null}
       </div>
 
       <div className="grid min-w-0 grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1.9fr)_minmax(0,1fr)]">
         <div className="min-w-0 space-y-5">
-          <Card title={copy.videos}>
-            <div className="space-y-2">
-              {lecture.videos.youtube ? (
-                <VideoRow
-                  href={lecture.videos.youtube}
-                  label={copy.officialVideo}
-                  title={YOUTUBE_LABEL}
-                  seconds={Math.max(
-                    lecture.videos.zh?.seconds ?? 0,
-                    lecture.videos.en?.seconds ?? 0,
-                  )}
-                />
-              ) : null}
-              {lecture.videos.zh ? (
-                <VideoRow
-                  href={lecture.videos.zh.url}
-                  label={copy.chineseDub}
-                  title={lecture.videos.zh.title || copy.chineseDub}
-                  seconds={lecture.videos.zh.seconds}
-                />
-              ) : null}
-              {lecture.videos.en ? (
-                <VideoRow
-                  href={lecture.videos.en.url}
-                  label={copy.englishAudio}
-                  title={lecture.videos.en.title || copy.englishAudio}
-                  seconds={lecture.videos.en.seconds}
-                />
-              ) : null}
-              {!lecture.videos.youtube && !lecture.videos.zh && !lecture.videos.en ? (
-                <p className="text-xs text-[var(--muted-foreground)]">{copy.missing}</p>
-              ) : null}
+          {doc ? (
+            <CourseMarkdown content={doc} path={lectureDocPath(lectureNumber)} />
+          ) : (
+            <div className="rounded-xl border border-dashed border-[var(--border)] px-6 py-10 text-center">
+              <p className="text-sm text-[var(--foreground)]">{copy.mdMissing}</p>
+              <p className="mt-2 text-xs text-[var(--muted-foreground)]">{copy.mdMissingHint}</p>
             </div>
-            <button
-              type="button"
-              onClick={() => saveProgress({ watched: !progress.watched })}
-              className={`mt-3 inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs transition-colors ${
-                progress.watched
-                  ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
-                  : "border-[var(--border)] text-[var(--foreground)] hover:bg-[var(--muted)]"
-              }`}
-            >
-              <Check size={13} />
-              {progress.watched ? `${copy.watched} ✓` : copy.markWatched}
-            </button>
-          </Card>
-
-          <Card
-            title={
-              <span className="flex min-w-0 flex-wrap items-center gap-2">
-                {copy.slides}
-                {slides.pages ? <Badge>{fill(copy.pages, { count: slides.pages })}</Badge> : null}
-              </span>
-            }
-            action={
-              <span className="flex min-w-0 max-w-full flex-wrap items-center gap-x-2 gap-y-1.5">
-                {slides.outline.length ? (
-                  <button
-                    type="button"
-                    onClick={copyOutline}
-                    className="inline-flex items-center gap-1 rounded-lg border border-[var(--border)] px-2 py-1 text-[11px] text-[var(--muted-foreground)] hover:bg-[var(--muted)]"
-                  >
-                    <Copy size={12} /> {copied ? copy.outlineCopied : copy.copyOutline}
-                  </button>
-                ) : null}
-                {deckLink ? (
-                  <a
-                    href={deckLink}
-                    target={deckLink.startsWith("http") ? "_blank" : undefined}
-                    rel="noreferrer noopener"
-                    className="inline-flex items-center gap-1 text-[11px] text-[var(--muted-foreground)] hover:text-[var(--foreground)]"
-                  >
-                    {copy.rawPdf} <ExternalLink size={11} />
-                  </a>
-                ) : null}
-              </span>
-            }
-          >
-            {outlineGroups.length === 0 ? (
-              <p className="text-xs text-[var(--muted-foreground)]">{copy.outlineEmpty}</p>
-            ) : (
-              <div className="space-y-3">
-                {outlineGroups.map((group, index) => (
-                  <div key={`${group.section}-${index}`}>
-                    {group.section ? (
-                      <p className="mb-1 text-[11px] font-medium uppercase tracking-wide text-[var(--muted-foreground)]">
-                        {group.section}
-                      </p>
-                    ) : null}
-                    <ul className="space-y-0.5">
-                      {group.rows.map((row) => {
-                        const links = slideLinks(hub, row.p);
-                        return (
-                          <li key={row.p} className="group flex min-w-0 items-start gap-2 text-xs">
-                            <span className="mt-px w-9 shrink-0 font-mono text-[11px] text-[var(--muted-foreground)]">
-                              {`p.${row.p}`}
-                            </span>
-                            {links.primary ? (
-                              <a
-                                href={links.primary}
-                                target={links.primary.startsWith("http") ? "_blank" : undefined}
-                                rel="noreferrer noopener"
-                                className="min-w-0 max-w-full flex-1 break-words rounded px-1 py-0.5 text-[var(--foreground)] hover:bg-[var(--muted)]"
-                              >
-                                {row.title || `p.${row.p}`}
-                              </a>
-                            ) : (
-                              <span className="min-w-0 max-w-full flex-1 break-words px-1 py-0.5 text-[var(--foreground)]">
-                                {row.title || `p.${row.p}`}
-                              </span>
-                            )}
-                            {links.secondary ? (
-                              <a
-                                href={links.secondary}
-                                target="_blank"
-                                rel="noreferrer noopener"
-                                aria-label={`${copy.rawPdf} p.${row.p}`}
-                                className="mt-px shrink-0 text-[var(--muted-foreground)] opacity-0 transition-opacity hover:text-[var(--foreground)] group-hover:opacity-100 focus-visible:opacity-100"
-                              >
-                                <ExternalLink size={11} />
-                              </a>
-                            ) : null}
-                          </li>
-                        );
-                      })}
-                    </ul>
-                  </div>
-                ))}
-              </div>
-            )}
-          </Card>
-
-          <Card title={copy.readings}>
-            {readings.length === 0 ? (
-              <p className="text-xs text-[var(--muted-foreground)]">{copy.missing}</p>
-            ) : (
-              <ul className="space-y-3">
-                {readings.map((row) => {
-                  const href = readingTarget(row);
-                  return (
-                    <li key={row.id} className="border-b border-[var(--border)] pb-3 last:border-0 last:pb-0">
-                      <div className="flex flex-wrap items-start justify-between gap-2">
-                        <div className="min-w-0 flex-1">
-                          <div className="flex flex-wrap items-center gap-1.5">
-                            <Badge>{row.required ? copy.required : copy.optional}</Badge>
-                            {row.pages ? (
-                              <span className="text-[11px] text-[var(--muted-foreground)]">
-                                {fill(copy.pages, { count: row.pages })}
-                              </span>
-                            ) : null}
-                            {!row.reading_material_id ? (
-                              <span className="text-[11px] text-[var(--muted-foreground)]">
-                                {copy.notInReading}
-                              </span>
-                            ) : null}
-                          </div>
-                          {href ? (
-                            <a
-                              href={href}
-                              target={href.startsWith("http") ? "_blank" : undefined}
-                              rel="noreferrer noopener"
-                              className="mt-1 block truncate text-[13px] font-medium text-[var(--foreground)] hover:underline"
-                            >
-                              {row.label || row.id}
-                            </a>
-                          ) : (
-                            <span className="mt-1 block truncate text-[13px] font-medium text-[var(--foreground)]">
-                              {row.label || row.id}
-                            </span>
-                          )}
-                          {row.note ? (
-                            <p className="mt-0.5 line-clamp-2 text-[11.5px] text-[var(--muted-foreground)]">
-                              {row.note}
-                            </p>
-                          ) : null}
-                        </div>
-                        <div className="flex shrink-0 items-center gap-0.5" aria-label={copy.rating}>
-                          <StarRating
-                            value={row.rating}
-                            onChange={(rating) => savePaper(row.id, { rating })}
-                            clearLabel={copy.clearRating}
-                          />
-                        </div>
-                      </div>
-                      <div className="mt-1.5 flex flex-wrap items-center gap-1">
-                        {PAPER_STATUS_ORDER.map((status) => {
-                          const active = row.paper_status === status;
-                          return (
-                            <button
-                              key={status}
-                              type="button"
-                              onClick={() => savePaper(row.id, { status })}
-                              aria-pressed={active}
-                              className={
-                                active
-                                  ? "rounded-full bg-[var(--foreground)] px-2 py-0.5 text-[11px] text-[var(--background)]"
-                                  : "rounded-full border border-[var(--border)] px-2 py-0.5 text-[11px] text-[var(--muted-foreground)] hover:bg-[var(--muted)]"
-                              }
-                            >
-                              {copy.paperStatus[status]}
-                            </button>
-                          );
-                        })}
-                      </div>
-                    </li>
-                  );
-                })}
-              </ul>
-            )}
-          </Card>
+          )}
         </div>
 
         <div className="min-w-0 space-y-5">
@@ -506,28 +262,139 @@ export function LectureHubPage({ lecture: lectureNumber }: { lecture: number }) 
                 onToggle={() => saveProgress({ notes: !progress.notes })}
               />
             </div>
-            {lecture.checks.length ? (
-              <div className="mt-3 border-t border-[var(--border)] pt-2.5">
-                <p className="mb-1.5 text-[11px] uppercase tracking-wide text-[var(--muted-foreground)]">
-                  {copy.checkRepo}
-                </p>
-                <ul className="space-y-1 text-[11.5px] text-[var(--muted-foreground)]">
-                  {lecture.checks.map((row, index) => (
-                    <li key={row.id || index} className="flex items-start gap-1.5">
-                      <span className={row.done ? "text-emerald-600" : "opacity-40"}>
-                        {row.done ? "✓" : "○"}
-                      </span>
-                      <span className="min-w-0 break-words">{row.label}</span>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            ) : null}
+            <button
+              type="button"
+              onClick={() => saveProgress({ watched: !progress.watched })}
+              className={`mt-3 inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs transition-colors ${
+                progress.watched
+                  ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
+                  : "border-[var(--border)] text-[var(--foreground)] hover:bg-[var(--muted)]"
+              }`}
+            >
+              <Check size={13} />
+              {progress.watched ? `${copy.watched} ✓` : copy.markWatched}
+            </button>
           </Card>
+
+          {pdfHref ? (
+            <Card
+              title={
+                <span className="flex min-w-0 flex-wrap items-center gap-2">
+                  {copy.slides}
+                  {lecture.slides.pages ? (
+                    <span className="text-[11px] font-normal text-[var(--muted-foreground)]">
+                      {fill(copy.pages, { count: lecture.slides.pages })}
+                    </span>
+                  ) : null}
+                </span>
+              }
+              action={
+                <a
+                  href={pdfHref}
+                  target="_blank"
+                  rel="noreferrer noopener"
+                  className="inline-flex items-center gap-1 text-[11px] text-[var(--muted-foreground)] hover:text-[var(--foreground)]"
+                >
+                  {copy.rawPdf} <ExternalLink size={11} />
+                </a>
+              }
+            >
+              <button
+                type="button"
+                onClick={() => setShowPdf((value) => !value)}
+                aria-expanded={showPdf}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border)] px-2.5 py-1 text-[11.5px] text-[var(--foreground)] hover:bg-[var(--muted)]"
+              >
+                <FileText size={12} /> {showPdf ? copy.hidePdf : copy.embedPdf}
+              </button>
+              {showPdf ? (
+                <iframe
+                  src={pdfHref}
+                  title={`${copy.slides} L${String(lecture.n).padStart(2, "0")}`}
+                  className="mt-3 h-[70vh] w-full min-w-0 rounded-lg border border-[var(--border)]"
+                />
+              ) : null}
+            </Card>
+          ) : lecture.slides.url ? (
+            <Card title={copy.slides}>
+              <a
+                href={lecture.slides.url}
+                target="_blank"
+                rel="noreferrer noopener"
+                className="inline-flex items-center gap-1 text-[12px] text-[var(--foreground)] hover:underline"
+              >
+                {copy.rawPdf} <ExternalLink size={11} />
+              </a>
+            </Card>
+          ) : null}
+
+          {readings.length ? (
+            <Card title={copy.readingProgress}>
+              <ul className="space-y-2.5">
+                {readings.map((row) => {
+                  const href = row.reading_material_id && row.reading_workspace_id
+                    ? readingMaterialRoute(row.reading_workspace_id, row.reading_material_id)
+                    : row.url || "";
+                  return (
+                    <li
+                      key={row.id}
+                      className="min-w-0 border-b border-[var(--border)] pb-2.5 last:border-0 last:pb-0"
+                    >
+                      <div className="flex min-w-0 items-start justify-between gap-2">
+                        {href ? (
+                          <a
+                            href={href}
+                            target={href.startsWith("http") ? "_blank" : undefined}
+                            rel="noreferrer noopener"
+                            className="min-w-0 flex-1 break-words text-[12.5px] font-medium text-[var(--foreground)] hover:underline"
+                          >
+                            {row.label || row.id}
+                          </a>
+                        ) : (
+                          <span className="min-w-0 flex-1 break-words text-[12.5px] font-medium text-[var(--foreground)]">
+                            {row.label || row.id}
+                          </span>
+                        )}
+                        <span className="shrink-0" aria-label={copy.rating}>
+                          <StarRating
+                            value={row.rating}
+                            onChange={(rating) => savePaper(row.id, { rating })}
+                            clearLabel={copy.clearRating}
+                          />
+                        </span>
+                      </div>
+                      <div className="mt-1.5 flex flex-wrap items-center gap-1">
+                        {PAPER_STATUS_ORDER.map((status) => {
+                          const active = row.paper_status === status;
+                          return (
+                            <button
+                              key={status}
+                              type="button"
+                              onClick={() => savePaper(row.id, { status })}
+                              aria-pressed={active}
+                              className={
+                                active
+                                  ? "rounded-full bg-[var(--foreground)] px-2 py-0.5 text-[10.5px] text-[var(--background)]"
+                                  : "rounded-full border border-[var(--border)] px-2 py-0.5 text-[10.5px] text-[var(--muted-foreground)] hover:bg-[var(--muted)]"
+                              }
+                            >
+                              {copy.paperStatus[status]}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </li>
+                  );
+                })}
+              </ul>
+            </Card>
+          ) : null}
 
           <Card
             title={copy.nativeLoop}
-            action={<span className="text-[11px] text-[var(--muted-foreground)]">{copy.nativeLoopHint}</span>}
+            action={
+              <span className="text-[11px] text-[var(--muted-foreground)]">{copy.nativeLoopHint}</span>
+            }
           >
             <ul className="space-y-1.5 text-[13px]">
               <NativeLink
@@ -556,80 +423,37 @@ export function LectureHubPage({ lecture: lectureNumber }: { lecture: number }) 
             </ul>
           </Card>
 
-          <Card
-            title={copy.concepts}
-            action={
-              lecture.concepts.length ? (
+          {lecture.concepts.length ? (
+            <Card
+              title={copy.concepts}
+              action={
                 <Link
                   href={scopedUrl("/ext/course-map/concepts")}
                   className="inline-flex items-center gap-1 text-[11px] text-[var(--muted-foreground)] hover:text-[var(--foreground)]"
                 >
-                  <Network size={11} />
-                  {copy.openConceptGraph}
-                  <ArrowRight size={11} />
+                  <Network size={11} /> {copy.openConceptGraph} <ArrowRight size={11} />
                 </Link>
-              ) : null
-            }
-          >
-            {lecture.concepts.length === 0 ? (
-              <p className="text-xs text-[var(--muted-foreground)]">{copy.missing}</p>
-            ) : (
-              <ul className="space-y-1.5">
+              }
+            >
+              <ul className="flex min-w-0 flex-wrap gap-1.5">
                 {lecture.concepts.map((concept) => (
-                  <ConceptRow
-                    key={concept.id}
-                    concept={concept}
-                    open={openConcept === concept.id}
-                    onToggle={() =>
-                      setOpenConcept((current) => (current === concept.id ? "" : concept.id))
-                    }
-                    jump={
-                      concept.page
-                        ? slideLinks(hub, concept.page).primary
-                        : deckLink
-                    }
-                    jumpLabel={copy.conceptJump}
-                    graphHref={scopedUrl(`/ext/course-map/concepts?focus=${encodeURIComponent(concept.id)}`)}
-                    graphLabel={copy.graphFocus}
-                  />
+                  <li key={concept.id} className="min-w-0">
+                    <Link
+                      href={scopedUrl(
+                        `/ext/course-map/concepts?focus=${encodeURIComponent(concept.id)}`,
+                      )}
+                      className="inline-flex max-w-full items-center rounded-md bg-[var(--muted)] px-1.5 py-0.5 text-[11.5px] text-[var(--foreground)] hover:bg-[var(--muted)]/70"
+                    >
+                      <span className="min-w-0 break-words">{concept.zh || concept.name}</span>
+                    </Link>
+                  </li>
                 ))}
               </ul>
-            )}
-          </Card>
+            </Card>
+          ) : null}
         </div>
       </div>
     </FeaturePage>
-  );
-}
-
-function VideoRow({
-  href,
-  label,
-  title,
-  seconds,
-}: {
-  href: string;
-  label: string;
-  title: string;
-  seconds: number;
-}) {
-  const duration = formatDuration(seconds);
-  return (
-    <a
-      href={href}
-      target="_blank"
-      rel="noreferrer noopener"
-      className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 rounded-lg border border-[var(--border)] px-2.5 py-2 text-xs transition-colors hover:bg-[var(--muted)]"
-    >
-      <span className="max-w-[45%] shrink-0 truncate rounded-md bg-[var(--muted)] px-1.5 py-0.5 text-[11px] text-[var(--muted-foreground)]">
-        {label}
-      </span>
-      <span className="min-w-0 flex-1 truncate text-[var(--foreground)]">{title}</span>
-      {duration ? (
-        <span className="shrink-0 text-[11px] text-[var(--muted-foreground)]">{duration}</span>
-      ) : null}
-      <ExternalLink size={12} className="shrink-0 text-[var(--muted-foreground)]" />
-    </a>
   );
 }
 
@@ -643,15 +467,23 @@ function CheckRow({
   onToggle: () => void;
 }) {
   return (
-    <label className="flex cursor-pointer items-center gap-2 rounded-lg px-1 py-1 text-[13px] hover:bg-[var(--muted)]/60">
-      <input
-        type="checkbox"
-        checked={checked}
-        onChange={onToggle}
-        className="h-3.5 w-3.5 accent-[var(--primary)]"
-      />
-      <span className="text-[var(--foreground)]">{label}</span>
-    </label>
+    <button
+      type="button"
+      onClick={onToggle}
+      aria-pressed={checked}
+      className="flex w-full min-w-0 items-center gap-2 rounded-lg px-1 py-1 text-left text-[12.5px] text-[var(--foreground)] hover:bg-[var(--muted)]/60"
+    >
+      <span
+        className={`flex h-4 w-4 shrink-0 items-center justify-center rounded border ${
+          checked
+            ? "border-emerald-500/60 bg-emerald-500/15 text-emerald-700 dark:text-emerald-300"
+            : "border-[var(--border)]"
+        }`}
+      >
+        {checked ? <Check size={11} /> : null}
+      </span>
+      <span className="min-w-0 break-words">{label}</span>
+    </button>
   );
 }
 
@@ -661,35 +493,29 @@ function StarRating({
   clearLabel,
 }: {
   value: number;
-  onChange: (value: number) => void;
+  onChange: (rating: number) => void;
   clearLabel: string;
 }) {
   return (
-    <span className="inline-flex items-center">
+    <span className="flex items-center gap-0.5">
       {[1, 2, 3, 4, 5].map((star) => (
         <button
           key={star}
           type="button"
-          aria-label={`${star}★`}
           onClick={() => onChange(value === star ? 0 : star)}
-          className="p-0.5"
+          aria-label={`${star}★`}
+          className={`p-0.5 ${
+            star <= value ? "text-amber-500" : "text-[var(--muted-foreground)] opacity-50"
+          }`}
         >
-          <Star
-            size={13}
-            strokeWidth={1.6}
-            className={
-              star <= value
-                ? "fill-amber-400 text-amber-500"
-                : "text-[var(--muted-foreground)] hover:text-amber-500"
-            }
-          />
+          <Star size={12} fill={star <= value ? "currentColor" : "none"} />
         </button>
       ))}
       {value ? (
         <button
           type="button"
           onClick={() => onChange(0)}
-          className="ml-1 text-[10px] text-[var(--muted-foreground)] hover:text-[var(--foreground)]"
+          className="ml-0.5 text-[10px] text-[var(--muted-foreground)] hover:text-[var(--foreground)]"
         >
           {clearLabel}
         </button>
@@ -706,100 +532,28 @@ function NativeLink({
   missing,
 }: {
   href: string;
-  icon: React.ReactNode;
+  icon: ReactNode;
   label: string;
   hint?: string;
   missing?: string;
 }) {
   if (!href) {
     return (
-      <li className="flex items-center gap-2 px-1 py-0.5 text-[var(--muted-foreground)]/60">
+      <li className="flex min-w-0 items-center gap-2 text-[var(--muted-foreground)]">
         {icon}
-        <span className="min-w-0 flex-1 truncate">{label}</span>
-        <span className="text-[11px]">{missing}</span>
+        <span className="min-w-0 break-words">{label}</span>
+        {missing ? <span className="text-[11px] opacity-70">· {missing}</span> : null}
       </li>
     );
   }
   return (
-    <li>
-      <Link
-        href={href}
-        className="flex items-center gap-2 rounded-lg px-1 py-1 text-[var(--foreground)] hover:bg-[var(--muted)]/60"
-      >
-        {icon}
-        <span className="min-w-0 flex-1 truncate">{label}</span>
-        <ArrowRight size={12} className="shrink-0 text-[var(--muted-foreground)]" />
+    <li className="flex min-w-0 items-center gap-2">
+      {icon}
+      <Link href={href} className="min-w-0 break-words hover:underline">
+        {label}
       </Link>
       {hint ? (
-        <p className="ml-6 text-[11px] text-[var(--muted-foreground)]">{hint}</p>
-      ) : null}
-    </li>
-  );
-}
-
-function ConceptRow({
-  concept,
-  open,
-  onToggle,
-  jump,
-  jumpLabel,
-  graphHref,
-  graphLabel,
-}: {
-  concept: CourseConcept;
-  open: boolean;
-  onToggle: () => void;
-  jump: string;
-  jumpLabel: string;
-  graphHref: string;
-  graphLabel: string;
-}) {
-  return (
-    <li className="rounded-lg border border-[var(--border)]">
-      <button
-        type="button"
-        onClick={onToggle}
-        aria-expanded={open}
-        className="flex w-full items-center gap-2 px-2 py-1.5 text-left text-[12.5px] hover:bg-[var(--muted)]/60"
-      >
-        <span className="min-w-0 flex-1 truncate text-[var(--foreground)]">
-          {concept.zh || concept.name}
-        </span>
-        {concept.page ? (
-          <span className="shrink-0 font-mono text-[10.5px] text-[var(--muted-foreground)]">
-            {`p.${concept.page}`}
-          </span>
-        ) : null}
-        <ChevronRight
-          size={12}
-          className={`shrink-0 text-[var(--muted-foreground)] transition-transform ${open ? "rotate-90" : ""}`}
-        />
-      </button>
-      {open ? (
-        <div className="border-t border-[var(--border)] px-2.5 py-2 text-[11.5px] text-[var(--muted-foreground)]">
-          {concept.name && concept.zh ? (
-            <p className="mb-1 font-medium text-[var(--foreground)]">{concept.name}</p>
-          ) : null}
-          <p className="whitespace-pre-line">{concept.definition || concept.name}</p>
-          {graphHref ? (
-            <Link
-              href={graphHref}
-              className="mt-1.5 inline-flex items-center gap-1 text-[var(--foreground)] hover:underline"
-            >
-              <Network size={10} /> {graphLabel}
-            </Link>
-          ) : null}
-          {jump ? (
-            <a
-              href={jump}
-              target={jump.startsWith("http") ? "_blank" : undefined}
-              rel="noreferrer noopener"
-              className="mt-1.5 inline-flex items-center gap-1 text-[var(--foreground)] hover:underline"
-            >
-              {jumpLabel} <ExternalLink size={10} />
-            </a>
-          ) : null}
-        </div>
+        <span className="min-w-0 truncate text-[11px] text-[var(--muted-foreground)]">{hint}</span>
       ) : null}
     </li>
   );

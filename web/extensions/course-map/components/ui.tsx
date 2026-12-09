@@ -1,7 +1,6 @@
 "use client";
 
 import type { ReactNode } from "react";
-import { BookOpen, FileText, GraduationCap, HelpCircle, PlayCircle } from "lucide-react";
 import { cn } from "@/shared/ui/styles";
 import type { LectureStatus } from "@/extensions/course-map/api";
 
@@ -34,23 +33,6 @@ export function StatusPill({
     </span>
   );
 }
-
-export function Badge({ children, icon }: { children: ReactNode; icon?: ReactNode }) {
-  return (
-    <span className="inline-flex items-center gap-1 rounded-md bg-[var(--muted)] px-1.5 py-0.5 text-[11px] leading-tight text-[var(--muted-foreground)]">
-      {icon}
-      {children}
-    </span>
-  );
-}
-
-export const BADGE_ICONS = {
-  video: <PlayCircle size={11} strokeWidth={1.8} />,
-  slides: <FileText size={11} strokeWidth={1.8} />,
-  readings: <BookOpen size={11} strokeWidth={1.8} />,
-  quiz: <HelpCircle size={11} strokeWidth={1.8} />,
-  mastery: <GraduationCap size={11} strokeWidth={1.8} />,
-};
 
 export function ProgressBar({ percent, className }: { percent: number; className?: string }) {
   return (
