@@ -48,8 +48,8 @@ const PAPER_STATUS_ORDER: PaperStatus[] = ["unread", "read", "reread", "skip"];
 /**
  * `/ext/course-map/lectures/[n]` — one lecture.
  *
- * Video, deck, per-page outline, readings and concepts are the Markdown file
- * `lectures/NN.md`; this page renders it and keeps the controls that are the
+ * Video, deck, readings and concepts are the Markdown file `lectures/NN.md`;
+ * this page renders it and keeps the controls that are the
  * learner's state rather than the course's content: status, watched/slides/
  * notes flags, reading progress, and the links into Mastery, Practice and the
  * Notebook. The slide PDF is served as-is — linked, and embedded on request —

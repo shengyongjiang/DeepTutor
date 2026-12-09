@@ -12,7 +12,7 @@ Output (relative links only, so the directory is portable)::
     md/
     ├── index.md            course outline: modules → lectures, counters, clusters
     ├── concepts.md         every concept: name, English, lecture, slide page
-    └── lectures/NN.md      one lecture: video, deck, outline, readings, concepts
+    └── lectures/NN.md      one lecture: video, deck, readings, concepts
 
 Usage::
 
@@ -456,23 +456,6 @@ def render_lecture(course: Course, lecture: dict[str, Any]) -> str:
         if slides.get("path"):
             out.append(f"- 本地文件：`{Path(str(slides['path'])).name}`")
         out.append("")
-        outline = [row for row in slides.get("outline") or [] if isinstance(row, dict)]
-        if outline:
-            out += ["### 幻灯片大纲", ""]
-            section = None
-            for row in outline:
-                current = str(row.get("section") or "").strip()
-                if current != section:
-                    section = current
-                    if out[-1] != "":
-                        out.append("")
-                    out += [f"#### {current or '未分节'}", ""]
-                page = int(row.get("p") or 0)
-                out.append(
-                    f"- {_page_link(str(slides.get('url') or ''), page, f'p.{page}')} — "
-                    f"{_cell(row.get('title') or '')}"
-                )
-            out.append("")
 
     # -- readings -----------------------------------------------------------
     out += ["## 阅读", ""]
