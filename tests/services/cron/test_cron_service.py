@@ -320,13 +320,21 @@ async def test_edit_during_partner_run_survives_completion(tmp_path):
 
 
 def _force_due(service: CronService) -> None:
-    """Make every stored job due now, in the shared store as well as in memory."""
+    """Make every stored job due now, in the shared store as well as in memory.
 
-    def due(raw):
-        raw["state"]["next_run_at_ms"] = _now_ms() - 10
-        return raw
+    A tick runs due jobs in ``next_run_at_ms`` order, and callers below name
+    their jobs "first" and "second" because they rely on that order. A shared
+    timestamp would leave the order to each job's random id, so give every job
+    its own due time, assigned by name.
+    """
+    now = _now_ms()
+    for index, job in enumerate(sorted(service.list_jobs(), key=lambda job: job.name)):
+        due_at = now - 10 + index
 
-    for job in service.list_jobs():
+        def due(raw, due_at=due_at):
+            raw["state"]["next_run_at_ms"] = due_at
+            return raw
+
         service.repository.change(job.id, due)
     service.reload()
 
