@@ -257,21 +257,29 @@ async def test_stalled_connection_raises_transport_error(
 async def test_incomplete_stream_resets_idle_timeout_for_each_chunk(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    monkeypatch.setattr(labeled_step_module, "_STREAM_IDLE_TIMEOUT_S", 0.03)
+    # The whole stream outlasts the idle window while every single gap stays an
+    # order of magnitude below it, so only a per-chunk reset can finish the
+    # turn. The margins are deliberately wide: the Windows runner stalled far
+    # past a 10 ms sleep and turned a 30 ms window into a timeout.
+    idle_timeout = 0.5
+    gap = 0.05
+    letters = list("abcdefghijklmnopqrst")
+    assert len(letters) * gap > idle_timeout
+    monkeypatch.setattr(labeled_step_module, "_STREAM_IDLE_TIMEOUT_S", idle_timeout)
 
     class SlowStream(_Stream):
         async def __anext__(self) -> SimpleNamespace:
-            await asyncio.sleep(0.01)
+            await asyncio.sleep(gap)
             return await super().__anext__()
 
-    stream = SlowStream([_chunk(text) for text in ["``THINK``\n", "a", "b", "c", "d"]])
+    stream = SlowStream([_chunk("``THINK``\n")] + [_chunk(letter) for letter in letters])
 
     result = await asyncio.wait_for(
-        _run_step(_Client([stream]), UsageTracker(model="gpt-test")), timeout=0.5
+        _run_step(_Client([stream]), UsageTracker(model="gpt-test")), timeout=10
     )
 
     assert result.label == "THINK"
-    assert result.text == "abcd"
+    assert result.text == "".join(letters)
     assert not result.stream_idle_timeout
     assert stream.closed
 
