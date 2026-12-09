@@ -313,6 +313,20 @@ def test_main_exports_one_space_under_a_data_root(tmp_path: Path, capsys) -> Non
     assert "demo-course: 5 files" in capsys.readouterr().out
 
 
+def test_main_with_all_keeps_one_directory_per_course(tmp_path: Path) -> None:
+    data_root = tmp_path / "data"
+    home = data_root / "user" / "workspaces" / "ws_demo" / ".deeptutor"
+    course(home)
+    out = tmp_path / "site"
+
+    assert exporter.main(["--data-root", str(data_root), "--all", "--out", str(out)]) == 0
+
+    # `--all` writes <out>/<slug>/ even when only one Space matches, so adding
+    # a second course never reshuffles the first one's paths.
+    assert (out / "demo-course" / "index.md").is_file()
+    assert (out / "demo-course" / "lectures" / "01.md").is_file()
+
+
 def test_main_without_a_course_map_fails_loudly(tmp_path: Path, capsys) -> None:
     data_root = tmp_path / "data"
     (data_root / "user" / "workspaces").mkdir(parents=True)

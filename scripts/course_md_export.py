@@ -734,7 +734,7 @@ def main(argv: list[str] | None = None) -> int:
         course = load_course(directory)
         if args.out:
             base = Path(args.out).expanduser()
-            destination = base / course.slug if len(homes) > 1 else base
+            destination = base / course.slug if args.all else base
         else:
             destination = directory / MD_DIRNAME
         report = render_course(course, destination)
