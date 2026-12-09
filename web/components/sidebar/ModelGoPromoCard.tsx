@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useState, useSyncExternalStore } from "react";
 import { ArrowUpRight, X } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import ProviderIcon from "@/components/common/ProviderIcon";
@@ -21,21 +21,44 @@ function persistDismissedInStorage(): void {
   browserStorage.writeRaw("local", MODELGO_SIDEBAR_DISMISS_KEY, "1");
 }
 
+/* The dismissal flag lives in storage, so it has to be read during render:
+   an effect that called setState after mount both rendered twice and tripped
+   `react-hooks/set-state-in-effect`. `useSyncExternalStore` reads it on the
+   client and keeps every mounted card in step. */
+const dismissalListeners = new Set<() => void>();
+
+function subscribeToDismissal(onStoreChange: () => void): () => void {
+  dismissalListeners.add(onStoreChange);
+  return () => {
+    dismissalListeners.delete(onStoreChange);
+  };
+}
+
+function readStoredVisible(): boolean {
+  return !isDismissedInStorage();
+}
+
+/* The server has no storage; keeping the card out of the server HTML and off
+   the hydration pass means a dismissed learner never sees it flash. */
+function readServerVisible(): boolean {
+  return false;
+}
+
 export function ModelGoPromoCard() {
   const { t } = useTranslation();
-  const [visible, setVisible] = useState(false);
+  const storedVisible = useSyncExternalStore(
+    subscribeToDismissal,
+    readStoredVisible,
+    readServerVisible,
+  );
+  const [dismissedHere, setDismissedHere] = useState(false);
 
-  useEffect(() => {
-    if (!isDismissedInStorage()) {
-      setVisible(true);
-    }
-  }, []);
-
-  if (!visible) return null;
+  if (!storedVisible || dismissedHere) return null;
 
   const handleDismiss = () => {
     persistDismissedInStorage();
-    setVisible(false);
+    setDismissedHere(true);
+    for (const notify of dismissalListeners) notify();
   };
 
   return (
