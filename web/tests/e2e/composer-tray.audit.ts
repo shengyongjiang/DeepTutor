@@ -139,7 +139,7 @@ for (const layout of ['classic', 'modern'] as const) {
   })
 }
 
-test('dismissing the ModelGo promotion keeps the composer in place', async ({ page }) => {
+test('the ModelGo promotion stays clear of the chat composer', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 })
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await openConversation(page)
@@ -147,13 +147,18 @@ test('dismissing the ModelGo promotion keeps the composer in place', async ({ pa
   const surface = page.locator('.dt-composer-surface')
   await surface.locator('textarea').fill('A draft')
   await expect(surface.getByRole('button', { name: 'Send', exact: true })).toBeEnabled()
-  const card = page.getByRole('region', { name: 'ModelGo is ready!' })
-  await expect(card).toBeVisible()
-  const top = await surface.evaluate(element => element.getBoundingClientRect().top)
 
+  // The card floats over the composer's bottom right corner, so a chat route
+  // renders no promotion at all: there is nothing left to dismiss, and so
+  // nothing that can shift the composer when it goes.
+  const card = page.getByRole('region', { name: 'ModelGo is ready!' })
+  await expect(card).toHaveCount(0)
+
+  // Every other route still offers it; dismissing it there keeps working.
+  await page.goto('/learning', { waitUntil: 'domcontentloaded' })
+  await expect(card).toBeVisible()
   await card.getByRole('button', { name: 'Dismiss' }).click()
   await expect(card).toBeHidden()
-  expect(await surface.evaluate(element => element.getBoundingClientRect().top)).toBe(top)
 })
 
 test('an inline answer card attaches to the next message', async ({ page }) => {
