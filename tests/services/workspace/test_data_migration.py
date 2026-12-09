@@ -641,7 +641,8 @@ def test_migration_preview_returns_skip_warnings(account):
         (corrupt_book / "manifest.json").write_text("{corrupt")
     plan = preview("", target, ["book"])
     assert "warnings" in plan
-    assert any("book_corrupt/manifest.json" in message for message in plan["warnings"])
+    corrupt_manifest = str(Path("book_corrupt") / "manifest.json")
+    assert any(corrupt_manifest in message for message in plan["warnings"])
 
 
 @pytest.mark.parametrize(

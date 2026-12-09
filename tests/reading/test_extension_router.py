@@ -377,17 +377,19 @@ def test_async_reading_action_can_be_retried_after_timeout(material, monkeypatch
         nonlocal calls
         calls += 1
         if calls == 1:
-            await asyncio.sleep(0.2)
+            await asyncio.sleep(0.5)
         return ReadingExtensionResult(type="card")
 
     handler = (lambda *args: run(*args)) if sync_wrapper else run
-    monkeypatch.setattr(reading_extensions, "ACTION_TIMEOUT_S", 0.01)
+    # Wide enough that the retry can finish inside it on a coarse Windows timer,
+    # still far below the abandoned call's 0.5s.
+    monkeypatch.setattr(reading_extensions, "ACTION_TIMEOUT_S", 0.15)
     client = _client(monkeypatch, _extension(handler))
     url = f"/api/reading/materials/{material.material_id}/extensions/sample/actions/open"
     assert client.post(url, json={"locator": 1}).status_code == 503
     # A sync handler's timed-out call keeps the worker it started on; the retry
     # only proves the retry path once that worker is free again.
-    time.sleep(0.3)
+    time.sleep(0.6)
     assert client.post(url, json={"locator": 1}).status_code == 200
     assert calls == 2
 

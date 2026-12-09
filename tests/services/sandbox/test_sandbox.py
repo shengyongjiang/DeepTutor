@@ -88,10 +88,11 @@ def test_bwrap_mounts_only_the_active_virtualenv_read_only(tmp_path) -> None:
     venv = workspace / ".venv"
     (venv / "bin").mkdir(parents=True)
 
+    host_path = os.pathsep.join(["/custom/bin", "/usr/bin"])
     argv = BwrapBackend(venv_path=venv)._build_argv(
         ExecRequest(
             command="python -c 'import pptx'",
-            env={"PATH": "/custom/bin:/usr/bin", "VIRTUAL_ENV": "/untrusted"},
+            env={"PATH": host_path, "VIRTUAL_ENV": "/untrusted"},
         )
     )
     resolved_venv = str(venv.resolve())
@@ -105,7 +106,7 @@ def test_bwrap_mounts_only_the_active_virtualenv_read_only(tmp_path) -> None:
     assert env["VIRTUAL_ENV"] == resolved_venv
     # The environment prepends the venv's bin to whatever PATH it was handed,
     # joining with the host's separator.
-    expected_path = os.pathsep.join([f"{resolved_venv}/bin", "/custom/bin", "/usr/bin"])
+    expected_path = os.pathsep.join([str(Path(resolved_venv) / "bin"), "/custom/bin", "/usr/bin"])
     assert env["PATH"] == expected_path
 
 

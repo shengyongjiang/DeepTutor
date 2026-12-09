@@ -35,13 +35,14 @@ from deeptutor.services.cli_apps.paths import (
 from deeptutor.services.cli_apps.state import load_installed
 
 
-def _demo_script(env_dir: Path) -> Path:
-    """The console script the platform's pip would install for the demo entry.
+def _demo_script(env_dir: Path, runtime: AppRuntime = AppRuntime.PYTHON) -> Path:
+    """The console script a package manager would install for the demo entry.
 
     Mirrors ``paths._env_bin_dir`` / ``paths.executable_path``: only a Windows
-    Python venv keeps its scripts in ``Scripts`` and only it appends ``.exe``.
+    *Python* venv keeps its scripts in ``Scripts`` and only it appends ``.exe``;
+    the node prefix this app owns is ``bin`` everywhere.
     """
-    if os.name == "nt":
+    if runtime is AppRuntime.PYTHON and os.name == "nt":
         return env_dir / "Scripts" / "cli-anything-demo.exe"
     return env_dir / "bin" / "cli-anything-demo"
 
@@ -95,7 +96,9 @@ class _Recorder:
         for token in argv:
             path = Path(token)
             if path.name in {"venv", "node"}:
-                script = _demo_script(path)
+                script = _demo_script(
+                    path, AppRuntime.NODE if path.name == "node" else AppRuntime.PYTHON
+                )
                 script.parent.mkdir(parents=True, exist_ok=True)
                 script.write_text("#!/bin/sh\n", encoding="utf-8")
                 return

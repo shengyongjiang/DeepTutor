@@ -346,8 +346,10 @@ async def test_geometry_probe_timeout_preserves_rendered_video(monkeypatch):
     )
     # Keep the real production timeout ordering, at a faster test scale.
     assert layout_probe.PROBE_TIMEOUT_S < manager.review_timeout_seconds
-    manager.review_timeout_seconds /= 1000
-    monkeypatch.setattr(layout_probe, "PROBE_TIMEOUT_S", layout_probe.PROBE_TIMEOUT_S / 1000)
+    # /100 rather than /1000: the probe must time out well before the review
+    # deadline, and Windows takes longer to surface that cancellation.
+    manager.review_timeout_seconds /= 100
+    monkeypatch.setattr(layout_probe, "PROBE_TIMEOUT_S", layout_probe.PROBE_TIMEOUT_S / 100)
     monkeypatch.setattr(asyncio, "create_subprocess_exec", create)
     _, result = await manager.render_with_retries(
         initial_code="class Demo(Scene): pass", output_mode="video", quality="low"

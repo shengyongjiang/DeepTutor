@@ -116,9 +116,11 @@ def test_authorization_uses_minimal_scopes_and_one_time_state(
     assert "token" not in status
     assert "test-session" not in status
     assert "v1:test-session" in secret.read_text(encoding="utf-8")
-    assert stat.S_IMODE(secret.stat().st_mode) == 0o600
-    for directory in (secret.parent, secret.parent.parent):
-        assert stat.S_IMODE(directory.stat().st_mode) == 0o700
+    if os.name != "nt":
+        # Windows has no POSIX mode bits; it only carries a read-only flag.
+        assert stat.S_IMODE(secret.stat().st_mode) == 0o600
+        for directory in (secret.parent, secret.parent.parent):
+            assert stat.S_IMODE(directory.stat().st_mode) == 0o700
 
 
 def test_callback_cannot_be_replayed_or_used_by_another_owner(
