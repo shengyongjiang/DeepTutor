@@ -70,6 +70,20 @@ docker run -d --name deeptutor \
 - 首次启动后在 Web 的 Settings 里配置模型 provider，或直接编辑 `data/user/settings/model_catalog.json`
 - 依赖里已固定 `opentelemetry-api>=1.44.0,<1.46`：FastAPI 的 ASGI telemetry 仍按位置参数调用 `get_logger()`，而 1.46 把它改成了 keyword-only，放开上限会让每个请求都 500
 
+### CLI 登录 / 校验 provider
+
+不用 Web 界面时，用 `deeptutor provider login` 完成 provider 认证：
+
+```bash
+deeptutor provider login openai-codex      # 执行 OpenAI Codex OAuth 登录
+deeptutor provider login github-copilot    # 通过 GitHub 设备授权登录 Copilot
+deeptutor provider login codebuddy         # 校验 CodeBuddy SDK 登录；未登录时打开登录入口
+```
+
+Provider auth (`openai-codex` OAuth login; `github-copilot` GitHub device login; `codebuddy` validates CodeBuddy SDK auth and starts login when needed)
+
+凭据只写进 `<DeepTutor home>/data/system/user-secrets/`，与 Web 设置页共用，不落进模型配置；Codex 的 `localhost` callback 在远程部署时需要 SSH 隧道（见 [deeptutor_cli/README.md](deeptutor_cli/README.md)），在 Docker 里跑则改用[临时 Codex OAuth 桥](docs-for-dev/CONTAINERIZATION.md#temporary-local-codex-oauth-bridge)。
+
 ### 热更新开发模式（Docker Dev Mode）
 
 不要为每次改代码重建镜像 —— `Dockerfile` 的 `development` 阶段用 supervisord 同时跑 `uvicorn --reload` 和 `next dev`，源码用 bind mount 挂进去就生效：
