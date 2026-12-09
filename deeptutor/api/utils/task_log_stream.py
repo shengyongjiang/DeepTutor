@@ -214,14 +214,18 @@ class KnowledgeTaskStreamManager:
 
         overflow = len(self._buffers) - self._MAX_RETAINED_TASKS
         if overflow > 0:
+            # Oldest terminal first, and among equal timestamps the order the
+            # tasks were registered: a coarse monotonic clock (Windows ticks at
+            # ~15ms) makes ties normal, and sorting by name instead would evict
+            # a newer task before the older one readers are still finishing.
             candidates = sorted(
                 (
-                    (terminal_at, task_id)
-                    for task_id, terminal_at in self._terminal_at.items()
+                    (terminal_at, index, task_id)
+                    for index, (task_id, terminal_at) in enumerate(self._terminal_at.items())
                     if not self._subscribers.get(task_id)
                 )
             )
-            for _, task_id in candidates[:overflow]:
+            for _, _index, task_id in candidates[:overflow]:
                 self._drop_task_locked(task_id)
 
         expired_tombstones = [
@@ -233,10 +237,15 @@ class KnowledgeTaskStreamManager:
             self._terminal_tombstones.pop(task_id, None)
         overflow = len(self._terminal_tombstones) - self._MAX_TERMINAL_TOMBSTONES
         if overflow > 0:
-            oldest = sorted(
-                self._terminal_tombstones,
-                key=lambda task_id: self._terminal_tombstones[task_id][0],
-            )
+            oldest = [
+                task_id
+                for _terminal_at, _index, task_id in sorted(
+                    (terminal_at, index, task_id)
+                    for index, (task_id, (terminal_at, _)) in enumerate(
+                        self._terminal_tombstones.items()
+                    )
+                )
+            ]
             for task_id in oldest[:overflow]:
                 self._terminal_tombstones.pop(task_id, None)
 
