@@ -1025,6 +1025,19 @@ Generated from `deeptutor/modules/manifests/*.json` and `deeptutor/api/router_in
 | `GET` | `/api/capabilities/settings` |
 | `PUT` | `/api/capabilities/settings` |
 
+#### `course_map:router` — `/api/course-map` · learning
+
+| Method | Path |
+| --- | --- |
+| `GET` | `/api/course-map` |
+| `GET` | `/api/course-map/concepts` |
+| `PATCH` | `/api/course-map/concepts/{concept_id}/progress` |
+| `GET` | `/api/course-map/lectures/{lecture_number}` |
+| `PATCH` | `/api/course-map/lectures/{lecture_number}/progress` |
+| `PATCH` | `/api/course-map/papers/{paper_id}/progress` |
+| `GET` | `/api/course-map/md` |
+| `GET` | `/api/course-map/lectures/{lecture_number}/pdf` |
+
 #### `creations:router` — `/api/creations` · learning
 
 | Method | Path |
@@ -1423,3 +1436,7 @@ Generated from `deeptutor/modules/manifests/*.json` and `deeptutor/api/router_in
 | `DELETE` | `/api/visualizers/{visualizer_id}` |
 | `POST` | `/api/visualizers/import` |
 | `GET` | `/api/visualizers/{visualizer_id}/assets/{asset_path:path}` |
+
+### Indexed but not mounted by a manifest
+
+- `deeptutor.extensions.themes.router:router`

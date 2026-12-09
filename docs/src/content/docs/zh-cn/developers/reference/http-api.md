@@ -1025,6 +1025,19 @@ openapi-python-client generate --path deeptutor.openapi.json
 | `GET` | `/api/capabilities/settings` |
 | `PUT` | `/api/capabilities/settings` |
 
+#### `course_map:router` — `/api/course-map` · learning
+
+| 方法 | 路径 |
+| --- | --- |
+| `GET` | `/api/course-map` |
+| `GET` | `/api/course-map/concepts` |
+| `PATCH` | `/api/course-map/concepts/{concept_id}/progress` |
+| `GET` | `/api/course-map/lectures/{lecture_number}` |
+| `PATCH` | `/api/course-map/lectures/{lecture_number}/progress` |
+| `PATCH` | `/api/course-map/papers/{paper_id}/progress` |
+| `GET` | `/api/course-map/md` |
+| `GET` | `/api/course-map/lectures/{lecture_number}/pdf` |
+
 #### `creations:router` — `/api/creations` · learning
 
 | 方法 | 路径 |
@@ -1423,3 +1436,7 @@ openapi-python-client generate --path deeptutor.openapi.json
 | `DELETE` | `/api/visualizers/{visualizer_id}` |
 | `POST` | `/api/visualizers/import` |
 | `GET` | `/api/visualizers/{visualizer_id}/assets/{asset_path:path}` |
+
+### 索引里有、清单未挂载
+
+- `deeptutor.extensions.themes.router:router`
