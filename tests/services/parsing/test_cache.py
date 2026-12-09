@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import os
 from pathlib import Path
 
 from deeptutor.services.parsing import cache
@@ -86,7 +87,13 @@ def test_load_ir_absolutizes_relative_img_paths(tmp_path: Path) -> None:
     assert blocks is not None
     assert blocks[0]["img_path"] == str(workdir / "images" / "fig1.png")
     assert blocks[1]["img_path"] == str(workdir / "images" / "tbl1.png")
-    assert blocks[2]["img_path"] == "/abs/already.png"
+    # A rooted path keeps its own spelling where the host has one. Windows has
+    # no absolute "\abs\..." without a drive, so it re-anchors onto the drive
+    # the cache lives on -- exactly what it did before this test existed.
+    rooted = Path("/abs/already.png")
+    if os.name == "nt":
+        rooted = Path(f"{Path(workdir).drive}\\abs\\already.png")
+    assert blocks[2]["img_path"] == str(rooted)
     assert blocks[3]["img_path"] == ""
     # Traversal paths are never anchored into the cache dir.
     assert blocks[4]["img_path"] == "../../etc/x.png"

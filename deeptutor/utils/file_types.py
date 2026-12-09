@@ -10,10 +10,28 @@ import codecs
 from dataclasses import dataclass
 from enum import Enum
 import logging
+import mimetypes
 from pathlib import Path
 from typing import List
 
 logger = logging.getLogger(__name__)
+
+# Office Open XML documents are only in ``mimetypes`` when the host ships a MIME
+# database (/etc/mime.types on Linux, Apache's map on macOS). A Windows host
+# has neither, so the same .docx would be served as application/octet-stream
+# there. Register them once, with the types the other hosts already resolve.
+_OOXML_MIME_TYPES = {
+    ".docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+    ".xlsx": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    ".pptx": "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+}
+for _suffix, _mime in _OOXML_MIME_TYPES.items():
+    mimetypes.add_type(_mime, _suffix)
+
+
+def guess_mime_type(name: str | Path) -> str:
+    """MIME type for *name*, identical on every host the app runs on."""
+    return mimetypes.guess_type(str(name))[0] or "application/octet-stream"
 
 
 class DocumentType(Enum):

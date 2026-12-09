@@ -1099,7 +1099,9 @@ class PocketBaseSessionStore:
                     1,
                     query_params={
                         "filter": filter_str,
-                        "sort": "-msg_created_at",
+                        # Same tie-break as the history reads: a summary save and
+                        # its message can land inside one clock tick.
+                        "sort": "-msg_created_at,-created",
                     },
                 )
             )

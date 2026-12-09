@@ -166,7 +166,9 @@ async def test_embedding_requests_are_spaced_but_http_can_overlap(monkeypatch, m
     monkeypatch.setattr(EmbeddingClient, "_spacing_lock", None)
     monkeypatch.setattr(EmbeddingClient, "_last_request_monotonic", 0.0)
     config = _build_config("openai")
-    config.batch_delay = 0.02
+    # Above Windows' ~15.6ms timer tick: a 20ms sleep rounds to one tick there
+    # and the measured spacing came out at 16ms.
+    config.batch_delay = 0.05
     first_client = EmbeddingClient(config)
     second_client = EmbeddingClient(config)
     first = asyncio.create_task(first_client.embed(["text"]))

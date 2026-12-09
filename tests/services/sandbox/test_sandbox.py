@@ -88,10 +88,11 @@ def test_bwrap_mounts_only_the_active_virtualenv_read_only(tmp_path) -> None:
     venv = workspace / ".venv"
     (venv / "bin").mkdir(parents=True)
 
+    host_path = os.pathsep.join(["/custom/bin", "/usr/bin"])
     argv = BwrapBackend(venv_path=venv)._build_argv(
         ExecRequest(
             command="python -c 'import pptx'",
-            env={"PATH": "/custom/bin:/usr/bin", "VIRTUAL_ENV": "/untrusted"},
+            env={"PATH": host_path, "VIRTUAL_ENV": "/untrusted"},
         )
     )
     resolved_venv = str(venv.resolve())
@@ -103,9 +104,16 @@ def test_bwrap_mounts_only_the_active_virtualenv_read_only(tmp_path) -> None:
     assert (resolved_venv, resolved_venv) in ro_binds
     assert (str(workspace.resolve()), str(workspace.resolve())) not in ro_binds
     assert env["VIRTUAL_ENV"] == resolved_venv
-    assert env["PATH"] == f"{resolved_venv}/bin:/custom/bin:/usr/bin"
+    # The environment prepends the venv's bin to whatever PATH it was handed,
+    # joining with the host's separator.
+    expected_path = os.pathsep.join([str(Path(resolved_venv) / "bin"), "/custom/bin", "/usr/bin"])
+    assert env["PATH"] == expected_path
 
 
+@pytest.mark.skipif(
+    sys.platform == "win32",
+    reason="a Linux uv runtime layout never mounts on Windows: no Scripts dir, no runtime roots",
+)
 def test_bwrap_mounts_only_the_uv_python_runtime_roots(
     tmp_path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

@@ -149,7 +149,11 @@ export default function AppShell({ sidebar, pageBar, children, homeHref = "/" }:
             </div>
           </PageChromeProvider>
         </main>
-        <ModelGoPromoCard />
+        {/* The sponsorship card floats at the bottom right of the viewport,
+            which is exactly where the composer's Send control sits; a chat
+            route keeps it out so the promo never covers the reply buttons
+            (see tests/e2e/composer-tray.audit.ts). */}
+        {pathname.startsWith("/chat") ? null : <ModelGoPromoCard />}
       </div>
     </SidebarDrawerContext.Provider>
   );

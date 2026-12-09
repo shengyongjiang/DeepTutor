@@ -8,7 +8,6 @@ import errno
 import hashlib
 import json
 import logging
-import mimetypes
 import os
 from pathlib import Path, PurePosixPath
 import re
@@ -24,6 +23,7 @@ from deeptutor.multi_user.paths import get_account_path_service as get_path_serv
 from deeptutor.services.settings.interface_settings import atomic_update
 from deeptutor.services.workspace.catalog import WorkspaceCatalogMixin
 from deeptutor.services.workspace.models import WorkspaceBinding, WorkspaceError, WorkspaceItem
+from deeptutor.utils.file_types import guess_mime_type
 from deeptutor.utils.secret_files import ensure_private_directory
 
 _SETTINGS_VERSION = 1
@@ -681,7 +681,7 @@ class ContentWorkspaceService(WorkspaceCatalogMixin):
                 Path(temp_name).unlink(missing_ok=True)
 
             item_id = _workspace_item_id(binding.workspace_id, relative, sha256)
-            mime_type = mimetypes.guess_type(source.name)[0] or "application/octet-stream"
+            mime_type = guess_mime_type(source.name)
             item = WorkspaceItem(
                 workspace_id=binding.workspace_id,
                 workspace_item_id=item_id,
