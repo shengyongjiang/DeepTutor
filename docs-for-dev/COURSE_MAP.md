@@ -60,9 +60,9 @@ What the files contain:
   (`#`, link, date, slide pages, readings, concepts) and a concept-cluster
   table;
 * `lectures/NN.md` — the learner's orientation for one lecture: video links,
-  the deck link with a per-page outline grouped by the deck's own sections,
-  the reading list, this lecture's concepts (definition, why it matters,
-  related concepts) and the course repo's checklist;
+  the deck's name, page count and links, the reading list, this lecture's
+  concepts (definition, why it matters, related concepts) and the course repo's
+  checklist;
 * `concepts.md` — every concept by cluster: name, English, lecture link, pages.
 
 Re-running is safe and cheap: a file is rewritten only when its text changed,
