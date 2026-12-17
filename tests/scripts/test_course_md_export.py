@@ -274,11 +274,19 @@ def test_a_second_run_writes_nothing(tmp_path: Path) -> None:
     first = exporter.render_course(exported, destination)
     second = exporter.render_course(exported, destination)
 
-    assert first == {"files": 5, "changed": 5, "removed": 0}
-    assert second == {"files": 5, "changed": 0, "removed": 0}
+    assert first == {"files": 5, "changed": 5, "removed": 0, "retained": 0}
+    assert second == {"files": 5, "changed": 0, "removed": 0, "retained": 5}
     assert (destination / "index.md").is_file()
     assert (destination / "concepts.md").is_file()
     assert len(list((destination / "lectures").glob("*.md"))) == 3
+    mtimes = {
+        path.relative_to(destination): path.stat().st_mtime_ns
+        for path in destination.rglob("*.md")
+    }
+    third = exporter.render_course(exported, destination)
+    assert third["changed"] == 0
+    for relative, mtime in mtimes.items():
+        assert (destination / relative).stat().st_mtime_ns == mtime
 
 
 def test_a_removed_lecture_does_not_leave_a_stale_page(tmp_path: Path) -> None:
@@ -379,3 +387,73 @@ def test_locked_files_are_skipped_and_reported(tmp_path: Path, capsys) -> None:
     out = capsys.readouterr().out
     assert "跳过 1 个已锁定文件" in out
     assert "index.md" in out
+
+
+def test_existing_markdown_is_never_overwritten_and_reports_retained(
+    tmp_path: Path, capsys
+) -> None:
+    data_root = tmp_path / "data"
+    home = data_root / "user" / "workspaces" / "ws_demo" / ".deeptutor"
+    exported = course(home)
+    md = exporter.course_dir_from_home(home) / "md"
+    exporter.render_course(exported, md)
+    hand_edited = "# 我手改的大纲\n\n保留这一段。\n"
+    (md / "index.md").write_text(hand_edited, encoding="utf-8")
+    lecture_edit = (md / "lectures" / "02.md").read_text(encoding="utf-8") + "\n手改补充\n"
+    (md / "lectures" / "02.md").write_text(lecture_edit, encoding="utf-8")
+
+    exit_code = exporter.main(["--data-root", str(data_root), "--space", "ws_demo"])
+
+    assert exit_code == 0
+    assert (md / "index.md").read_text(encoding="utf-8") == hand_edited
+    assert (md / "lectures" / "02.md").read_text(encoding="utf-8") == lecture_edit
+    out = capsys.readouterr().out
+    assert "保留 5 个已有正文文件" in out
+
+
+def test_a_missing_lecture_is_regenerated_from_the_wiring(tmp_path: Path, capsys) -> None:
+    data_root = tmp_path / "data"
+    home = data_root / "user" / "workspaces" / "ws_demo" / ".deeptutor"
+    exported = course(home)
+    md = exporter.course_dir_from_home(home) / "md"
+    exporter.render_course(exported, md)
+    (md / "lectures" / "02.md").unlink()
+
+    report = exporter.render_course(exported, md)
+
+    assert report["retained"] == 4
+    assert report["changed"] == 1
+    regenerated = (md / "lectures" / "02.md").read_text(encoding="utf-8")
+    assert "L02 · 工具" in regenerated
+    assert "Demo Lecture 2" not in regenerated  # no invented content
+
+
+def test_missing_lecture_regenerates_after_split_and_keeps_hand_edits(
+    tmp_path: Path, capsys
+) -> None:
+    data_root = tmp_path / "data"
+    home = data_root / "user" / "workspaces" / "ws_demo" / ".deeptutor"
+    exported = course(home)
+    md = exporter.course_dir_from_home(home) / "md"
+    exporter.render_course(exported, md)
+    # Split the map on disk, then hand-edit one lecture and delete another.
+    from deeptutor.services.course_map.content import split_course_document
+
+    directory = exporter.course_dir_from_home(home)
+    document = json.loads((directory / "course_map.json").read_text(encoding="utf-8"))
+    slim, _moved = split_course_document(document)
+    (directory / "course_map.json").write_text(
+        json.dumps(slim, ensure_ascii=False, separators=(",", ":")), encoding="utf-8"
+    )
+    edited = (md / "lectures" / "01.md").read_text(encoding="utf-8") + "\n自定义\n"
+    (md / "lectures" / "01.md").write_text(edited, encoding="utf-8")
+    (md / "lectures" / "03.md").unlink()
+
+    exit_code = exporter.main(["--data-root", str(data_root), "--space", "ws_demo"])
+
+    assert exit_code == 0
+    assert (md / "lectures" / "01.md").read_text(encoding="utf-8") == edited
+    regenerated = (md / "lectures" / "03.md").read_text(encoding="utf-8")
+    assert "L03" in regenerated
+    out = capsys.readouterr().out
+    assert "保留 4 个已有正文文件" in out

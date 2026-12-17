@@ -1,10 +1,10 @@
 """Course Map API: the imported course of the active Space plus learner state.
 
 This router reads the course, one lecture and the Markdown export, records
-learner progress, and edits/locks the Markdown files. Everything a page shows
-is derived from the two JSON files in the Space's ``courses/`` directory, so an
-ordinary Space that never ran the importer answers ``{"configured": false}``
-and the sidebar keeps the entry out of the way.
+learner progress, and edits/locks the Markdown files. Wiring comes from
+``course_map.json`` and the prose from ``courses/md/``; an ordinary Space that
+never ran the importer answers ``{"configured": false}`` and the sidebar keeps
+the entry out of the way.
 """
 
 from __future__ import annotations

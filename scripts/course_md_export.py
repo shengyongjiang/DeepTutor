@@ -26,9 +26,11 @@ Usage::
 ``--out DIR`` writes the files somewhere else: the Markdown root itself for one
 course, ``DIR/<slug>/`` per course with ``--all``.
 
-Re-running is safe: a file is only rewritten when its text changed, and a
-``lectures/NN.md`` whose lecture left the map is removed. Nothing outside the
-Markdown directory is touched.
+The Markdown files are the course's prose: a re-run never overwrites an
+existing file, so hand edits stay permanent. It only creates missing files
+from the wiring plus whatever content the export already has, and removes a
+``lectures/NN.md`` whose lecture left the map. Nothing outside the Markdown
+directory is touched.
 """
 
 from __future__ import annotations
@@ -40,6 +42,15 @@ from pathlib import Path
 import re
 import sys
 from typing import Any, Iterable
+
+_REPO_ROOT = Path(__file__).resolve().parents[1]
+if str(_REPO_ROOT) not in sys.path:
+    sys.path.insert(0, str(_REPO_ROOT))
+
+from deeptutor.services.course_map.content import (  # noqa: E402
+    hydrate_course_document,
+    is_split_document,
+)
 
 COURSE_MAP_FILENAME = "course_map.json"
 MD_DIRNAME = "md"
@@ -202,6 +213,25 @@ def _span(start: int, end: int) -> str:
     if start == end:
         return f"L{start:02d}"
     return f"L{start:02d}–L{end:02d}"
+
+
+def _concept_pages(concept: dict[str, Any]) -> list[int]:
+    """Accept both plain page numbers and the source bundle's ``[{p, score}]``."""
+    out: list[int] = []
+    for row in concept.get("pages") or []:
+        page = row.get("p") if isinstance(row, dict) else row
+        if isinstance(page, bool) or not isinstance(page, int):
+            continue
+        if page > 0 and page not in out:
+            out.append(page)
+    if not out and concept.get("page"):
+        try:
+            page = int(concept["page"])
+        except (TypeError, ValueError):
+            page = 0
+        if page > 0:
+            out.append(page)
+    return out
 
 
 def _page_link(url: str, page: int, label: str) -> str:
@@ -496,9 +526,7 @@ def render_lecture(course: Course, lecture: dict[str, Any]) -> str:
             out += [f"### {heading}", ""]
             english = str(concept.get("en") or "")
             cluster = str(concept.get("cluster_zh") or "")
-            pages_list = [int(p) for p in concept.get("pages") or [] if p]
-            if not pages_list and concept.get("page"):
-                pages_list = [int(concept["page"])]
+            pages_list = _concept_pages(concept)
             where = "、".join(
                 _page_link(str(slides.get("url") or ""), page, f"p.{page}") for page in pages_list
             )
@@ -575,9 +603,8 @@ def render_concepts(course: Course) -> str:
         out += ["| 概念 | English | 讲次 | 页码 |", "|---|---|---|---|"]
         for concept in rows:
             number = int(concept.get("lecture") or 0)
-            pages = "、".join(str(page) for page in concept.get("pages") or [] if page) or (
-                str(concept["page"]) if concept.get("page") else "—"
-            )
+            page_values = _concept_pages(concept)
+            pages = "、".join(str(page) for page in page_values) or "—"
             out.append(
                 "| {zh} | {en} | {lecture} | {pages} |".format(
                     zh=_cell(concept.get("zh") or concept.get("name") or concept.get("id") or ""),
@@ -618,39 +645,43 @@ def is_locked(locks: dict[str, dict[str, Any]], relative: str) -> bool:
 
 
 def render_course(course: Course, destination: Path) -> dict[str, Any]:
-    """Write every unlocked file of one course and report what changed."""
+    """Create missing Markdown files for one course, never overwriting prose."""
     written = 0
     changed = 0
+    retained = 0
     expected: set[Path] = set()
     locks = read_locks(destination)
     skipped: list[str] = []
 
-    for name, text in (
+    entries: list[tuple[str, str]] = [
         ("index.md", render_index(course)),
         ("concepts.md", render_concepts(course) if course.concepts else ""),
-    ):
-        if not text:
-            continue
-        target = destination / name
-        expected.add(target)
-        written += 1
-        if is_locked(locks, name):
-            skipped.append(name)
-            continue
-        changed += int(write_if_changed(target, text))
-
+    ]
     for lecture in course.lectures:
         number = int(lecture.get("n") or 0)
         if not number:
             continue
-        relative = f"lectures/{number:02d}.md"
+        entries.append(
+            (f"lectures/{number:02d}.md", render_lecture(course, lecture))
+        )
+
+    for relative, text in entries:
+        if not text:
+            continue
         target = destination / relative
         expected.add(target)
         written += 1
+        exists = target.exists()
+        if exists:
+            retained += 1
         if is_locked(locks, relative):
             skipped.append(relative)
             continue
-        changed += int(write_if_changed(target, render_lecture(course, lecture)))
+        if exists:
+            # Existing Markdown is the hand-edited source of truth; only a
+            # missing page is generated from the wiring and available content.
+            continue
+        changed += int(write_if_changed(target, text))
 
     # A lecture that left the map must not keep a stale page next to the new
     # ones; only the numbered files this generator owns are removed.
@@ -664,7 +695,12 @@ def render_course(course: Course, destination: Path) -> dict[str, Any]:
             stale.unlink()
             removed += 1
 
-    report: dict[str, Any] = {"files": written, "changed": changed, "removed": removed}
+    report: dict[str, Any] = {
+        "files": written,
+        "changed": changed,
+        "removed": removed,
+        "retained": retained,
+    }
     if skipped:
         report["skipped"] = skipped
     return report
@@ -693,7 +729,10 @@ def iter_space_homes(data_root: Path) -> Iterable[Path]:
 
 
 def load_course(directory: Path) -> Course:
-    return Course(json.loads((directory / COURSE_MAP_FILENAME).read_text(encoding="utf-8")))
+    document = json.loads((directory / COURSE_MAP_FILENAME).read_text(encoding="utf-8"))
+    if is_split_document(document):
+        document = hydrate_course_document(document, directory / MD_DIRNAME)
+    return Course(document)
 
 
 def default_data_root() -> Path:
@@ -764,7 +803,8 @@ def main(argv: list[str] | None = None) -> int:
         skipped_files.extend(f"{course.slug}/{rel}" for rel in report.get("skipped", []))
         print(
             f"{course.slug}: {report['files']} files "
-            f"({report['changed']} written, {report['removed']} removed) → {destination}"
+            f"({report['changed']} written, {report['removed']} removed, "
+            f"保留 {report['retained']} 个已有正文文件) → {destination}"
         )
     if skipped_files:
         print(f"跳过 {len(skipped_files)} 个已锁定文件：" + "、".join(skipped_files))

@@ -9,10 +9,15 @@ course map simply has no directory.
 from __future__ import annotations
 
 from datetime import datetime, timezone
+import json
 import logging
 from pathlib import Path
 import threading
 
+from deeptutor.services.course_map.content import (
+    hydrate_course_document,
+    is_split_document,
+)
 from deeptutor.services.course_map.models import (
     ConceptProgress,
     ConceptProgressUpdate,
@@ -89,7 +94,10 @@ class CourseMapStore:
         if not self.map_path.is_file():
             return None
         try:
-            return CourseMap.model_validate_json(read_text(self.map_path))
+            document = json.loads(read_text(self.map_path))
+            if is_split_document(document):
+                document = hydrate_course_document(document, self.directory / "md")
+            return CourseMap.model_validate(document)
         except (OSError, ValueError) as exc:
             logger.warning("Ignoring unreadable course map %s: %s", self.map_path, exc)
             return None
