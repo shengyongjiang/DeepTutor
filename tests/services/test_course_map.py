@@ -952,3 +952,111 @@ def test_lock_rejects_unsafe_or_missing_paths(store: CourseMapStore, client: Tes
         ).status_code
         == 404
     )
+
+
+# --------------------------------------------------------------------------- #
+# split format: wiring in JSON, prose in md/
+# --------------------------------------------------------------------------- #
+
+
+def _migrate_module():
+    import importlib.util
+    import sys
+
+    module_path = Path(__file__).resolve().parents[2] / "scripts" / "course_map_split_migrate.py"
+    name = "course_map_split_migrate_for_services"
+    sys.modules.pop(name, None)
+    spec = importlib.util.spec_from_file_location(name, module_path)
+    assert spec and spec.loader
+    module = importlib.util.module_from_spec(spec)
+    sys.modules[name] = module
+    spec.loader.exec_module(module)
+    return module
+
+
+def test_migrated_course_serves_all_four_endpoints(
+    store: CourseMapStore, client: TestClient, tmp_path: Path
+) -> None:
+    root = tmp_path / "course-source"
+    root.mkdir()
+    deck = root / "Lecture-01.pdf"
+    deck.write_bytes(b"%PDF-1.4 demo")
+    document = json.loads(json.dumps(COURSE))
+    document["source_roots"] = [str(root)]
+    document["lectures"][0]["slides"]["path"] = str(deck)
+    document["lectures"][0]["readings"][0]["reading_material_id"] = "material_paper_1"
+    write_map(store, document)
+    legacy = {
+        "course": client.get("/api/course-map").json(),
+        "concepts": client.get("/api/course-map/concepts").json(),
+        "lecture": client.get("/api/course-map/lectures/1").json(),
+        "pdf": client.get("/api/course-map/lectures/1/pdf"),
+    }
+    assert legacy["pdf"].status_code == 200
+
+    migrate = _migrate_module()
+    report = migrate.migrate_course(store.directory)
+    assert report["changed"] is True
+    assert store.map_path.with_name("course_map.json.pre-split.bak").is_file()
+    assert json.loads(store.map_path.read_text(encoding="utf-8"))["schema_version"] == 2
+
+    overview_body = client.get("/api/course-map")
+    assert overview_body.status_code == 200
+    overview_body = overview_body.json()
+    assert overview_body["course"]["name"] == "DEMO 101"
+    assert overview_body["stats"] == legacy["course"]["stats"]
+    first = overview_body["lectures"][0]
+    assert first["mastery_topic_id"] == "topic_demo_1"
+    assert first["practice_category_id"] == 7
+    assert first["notebook_id"] == "nb_demo"
+    assert first["title"] == "Course Overview"
+    assert first["zh"] == "课程概览"
+
+    graph_response = client.get("/api/course-map/concepts")
+    assert graph_response.status_code == 200
+    graph = graph_response.json()
+    assert graph["stats"] == legacy["concepts"]["stats"]
+    concept = concept_by_id(graph, "agent-loop")
+    assert concept["definition"] == "观察→行动。"
+    assert concept["vs"] == ["tool-use"]
+    tool = concept_by_id(graph, "tool-use")
+    assert tool["pre"] == ["agent-loop"]
+    assert tool["definition"] == "调用外部能力。"
+    assert concept["mastery_topic_id"] == "topic_demo_1"
+    assert concept["reading_material_id"] == "material_demo_1"
+
+    lecture_response = client.get("/api/course-map/lectures/1")
+    assert lecture_response.status_code == 200
+    lecture = lecture_response.json()["lecture"]
+    assert lecture["slides"]["outline"][0]["title"] == "What Are Agents?"
+    assert lecture["slides"]["reading_material_id"] == "material_demo_1"
+    assert lecture["readings"][0]["label"] == "ReAct"
+    assert lecture["readings"][0]["reading_material_id"] == "material_paper_1"
+    assert lecture["mastery_topic_id"] == "topic_demo_1"
+    assert lecture["practice_category_id"] == 7
+    assert lecture["notebook_id"] == "nb_demo"
+    assert lecture["concepts"][0]["definition"] == "观察→行动。"
+
+    assert client.get("/api/course-map/lectures/1/pdf").status_code == 200
+
+
+def test_legacy_course_map_content_wins_over_markdown_files(
+    store: CourseMapStore, client: TestClient
+) -> None:
+    write_map(store)
+    write_md(
+        store,
+        {
+            "index.md": '---\ntitle: "手改课名"\n---\n\n# 手改课名\n',
+            "lectures/01.md": "# L01 · 手改标题\n\n手改释义\n",
+        },
+    )
+
+    body = client.get("/api/course-map").json()
+    lecture = client.get("/api/course-map/lectures/1").json()["lecture"]
+
+    # Before an explicit migration the document on disk is still the source.
+    assert body["course"]["name"] == "DEMO 101"
+    assert lecture["zh"] == "课程概览"
+    assert lecture["concepts"][0]["definition"] == ""
+    assert lecture["concepts"][0]["def"] == "观察→行动."
