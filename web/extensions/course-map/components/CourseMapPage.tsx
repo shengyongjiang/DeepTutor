@@ -7,11 +7,12 @@ import { AlertCircle, ArrowLeft, RefreshCw } from "lucide-react";
 import { FeaturePage, PageHeader } from "@/components/layout/FeaturePage";
 import { scopedUrl } from "@/lib/workspace-scope";
 import {
-  fetchCourseDoc,
+  fetchCourseDocData,
   fetchCourseMap,
+  type CourseDocData,
   type CourseMapOverview,
 } from "@/extensions/course-map/api";
-import { CourseMarkdown } from "./CourseMarkdown";
+import { CourseMarkdownEditor } from "./CourseMarkdownEditor";
 import { CourseSurfaceTabs } from "./CourseSurfaceTabs";
 import { courseMapCopy, fill } from "./copy";
 import { ProgressBar } from "./ui";
@@ -32,7 +33,7 @@ export function CourseMapPage() {
   const { i18n } = useTranslation();
   const copy = courseMapCopy(i18n.language);
   const [course, setCourse] = useState<CourseMapOverview | null>(null);
-  const [doc, setDoc] = useState("");
+  const [doc, setDoc] = useState<CourseDocData | null>(null);
   const [unconfigured, setUnconfigured] = useState(false);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
@@ -53,8 +54,8 @@ export function CourseMapPage() {
         setUnconfigured(false);
         // A course can be imported before it is exported to Markdown; that is
         // a missing file to explain, not a page that failed to load.
-        const text = await fetchCourseDoc(OUTLINE_DOC).catch(() => "");
-        if (active) setDoc(text);
+        const data = await fetchCourseDocData(OUTLINE_DOC).catch(() => null);
+        if (active) setDoc(data);
       })
       .catch((caught: unknown) => {
         if (!active) return;
@@ -196,8 +197,8 @@ export function CourseMapPage() {
         </dl>
       </div>
 
-      {doc ? (
-        <CourseMarkdown content={doc} path={OUTLINE_DOC} />
+      {doc && doc.content ? (
+        <CourseMarkdownEditor doc={doc} onDocChange={setDoc} />
       ) : (
         <div className="rounded-xl border border-dashed border-[var(--border)] px-6 py-10 text-center">
           <p className="text-sm text-[var(--foreground)]">{copy.mdMissing}</p>

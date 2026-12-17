@@ -98,6 +98,22 @@ export interface CourseMapCopy {
   conceptMissingPage: string;
   saving: string;
   openConceptGraph: string;
+  // -- Markdown editor ------------------------------------------------------- //
+  mdPreview: string;
+  mdSource: string;
+  mdSourceLabel: string;
+  mdToolbar: string;
+  lockFile: string;
+  unlockFile: string;
+  locked: string;
+  save: string;
+  cancel: string;
+  saved: string;
+  saveConflict: string;
+  fileLocked: string;
+  unlockConfirm: string;
+  discardConfirm: string;
+  leaveConfirm: string;
 }
 
 const en: CourseMapCopy = {
@@ -203,6 +219,21 @@ const en: CourseMapCopy = {
   conceptMissingPage: "No slide page recorded",
   saving: "Saving…",
   openConceptGraph: "Open the concept graph",
+  mdPreview: "Preview",
+  mdSource: "Source",
+  mdSourceLabel: "Markdown source",
+  mdToolbar: "Markdown document actions",
+  lockFile: "Lock file",
+  unlockFile: "Unlock file",
+  locked: "Locked",
+  save: "Save",
+  cancel: "Cancel",
+  saved: "Saved",
+  saveConflict: "The file was changed elsewhere. Refresh and try again.",
+  fileLocked: "This file is locked. Unlock it before editing.",
+  unlockConfirm: "Unlock this file? The exporter may overwrite it again.",
+  discardConfirm: "Discard unsaved changes?",
+  leaveConfirm: "You have unsaved changes. Leave this page?",
 };
 
 const zh: CourseMapCopy = {
@@ -299,6 +330,21 @@ const zh: CourseMapCopy = {
   conceptMissingPage: "没有记录幻灯片页码",
   saving: "正在保存…",
   openConceptGraph: "打开概念图谱",
+  mdPreview: "预览",
+  mdSource: "源代码",
+  mdSourceLabel: "Markdown 源代码",
+  mdToolbar: "Markdown 文档操作",
+  lockFile: "锁定文件",
+  unlockFile: "解锁文件",
+  locked: "已锁定",
+  save: "保存",
+  cancel: "取消",
+  saved: "已保存",
+  saveConflict: "文件已被修改，请刷新",
+  fileLocked: "文件已锁定，请先解锁",
+  unlockConfirm: "确定解锁这个文件？解锁后生成器可能会重新覆盖它。",
+  discardConfirm: "有未保存的修改，确定放弃吗？",
+  leaveConfirm: "有未保存的修改，确定离开吗？",
 };
 
 export function courseMapCopy(language: string): CourseMapCopy {

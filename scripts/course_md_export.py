@@ -43,6 +43,7 @@ from typing import Any, Iterable
 
 COURSE_MAP_FILENAME = "course_map.json"
 MD_DIRNAME = "md"
+MARKDOWN_LOCKS_FILENAME = ".locks.json"
 LECTURE_FILE = re.compile(r"^\d{2}\.md$")
 WORKSPACE_ID = re.compile(r"^[A-Za-z0-9_-]+$")
 
@@ -594,11 +595,35 @@ def render_concepts(course: Course) -> str:
 # --------------------------------------------------------------------------- #
 
 
-def render_course(course: Course, destination: Path) -> dict[str, int]:
-    """Write every file of one course and report what changed."""
+def read_locks(destination: Path) -> dict[str, dict[str, Any]]:
+    """Lock entries stored beside the Markdown export, tolerating bad JSON."""
+    try:
+        data = json.loads((destination / MARKDOWN_LOCKS_FILENAME).read_text(encoding="utf-8"))
+    except (OSError, UnicodeDecodeError, ValueError):
+        return {}
+    if not isinstance(data, dict):
+        return {}
+    wrapped = data.get("files")
+    source = wrapped if isinstance(wrapped, dict) else data
+    return {
+        str(key): value
+        for key, value in source.items()
+        if isinstance(value, dict) and str(key).endswith(".md")
+    }
+
+
+def is_locked(locks: dict[str, dict[str, Any]], relative: str) -> bool:
+    entry = locks.get(relative)
+    return bool(entry and entry.get("locked"))
+
+
+def render_course(course: Course, destination: Path) -> dict[str, Any]:
+    """Write every unlocked file of one course and report what changed."""
     written = 0
     changed = 0
     expected: set[Path] = set()
+    locks = read_locks(destination)
+    skipped: list[str] = []
 
     for name, text in (
         ("index.md", render_index(course)),
@@ -609,15 +634,22 @@ def render_course(course: Course, destination: Path) -> dict[str, int]:
         target = destination / name
         expected.add(target)
         written += 1
+        if is_locked(locks, name):
+            skipped.append(name)
+            continue
         changed += int(write_if_changed(target, text))
 
     for lecture in course.lectures:
         number = int(lecture.get("n") or 0)
         if not number:
             continue
-        target = destination / "lectures" / f"{number:02d}.md"
+        relative = f"lectures/{number:02d}.md"
+        target = destination / relative
         expected.add(target)
         written += 1
+        if is_locked(locks, relative):
+            skipped.append(relative)
+            continue
         changed += int(write_if_changed(target, render_lecture(course, lecture)))
 
     # A lecture that left the map must not keep a stale page next to the new
@@ -625,10 +657,17 @@ def render_course(course: Course, destination: Path) -> dict[str, int]:
     removed = 0
     for stale in sorted((destination / "lectures").glob("*.md")):
         if LECTURE_FILE.match(stale.name) and stale not in expected:
+            relative = stale.relative_to(destination).as_posix()
+            if is_locked(locks, relative):
+                skipped.append(relative)
+                continue
             stale.unlink()
             removed += 1
 
-    return {"files": written, "changed": changed, "removed": removed}
+    report: dict[str, Any] = {"files": written, "changed": changed, "removed": removed}
+    if skipped:
+        report["skipped"] = skipped
+    return report
 
 
 def course_dir_from_home(home: Path) -> Path:
@@ -708,6 +747,7 @@ def main(argv: list[str] | None = None) -> int:
         return 1
 
     failures = 0
+    skipped_files: list[str] = []
     for home in homes:
         directory = course_dir_from_home(home)
         if not (directory / COURSE_MAP_FILENAME).is_file():
@@ -721,10 +761,13 @@ def main(argv: list[str] | None = None) -> int:
         else:
             destination = directory / MD_DIRNAME
         report = render_course(course, destination)
+        skipped_files.extend(f"{course.slug}/{rel}" for rel in report.get("skipped", []))
         print(
             f"{course.slug}: {report['files']} files "
             f"({report['changed']} written, {report['removed']} removed) → {destination}"
         )
+    if skipped_files:
+        print(f"跳过 {len(skipped_files)} 个已锁定文件：" + "、".join(skipped_files))
     return 1 if failures else 0
 
 

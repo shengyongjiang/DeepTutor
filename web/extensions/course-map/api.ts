@@ -197,6 +197,18 @@ export interface LectureHub {
   };
 }
 
+export class CourseMapRequestError extends Error {
+  status: number;
+  detail: string;
+
+  constructor(message: string, status: number) {
+    super(message);
+    this.name = "CourseMapRequestError";
+    this.status = status;
+    this.detail = message;
+  }
+}
+
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const response = await apiFetch(scopedUrl(`${BASE}${path}`), {
     cache: "no-store",
@@ -213,7 +225,7 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
     } catch {
       // A proxy or a gateway answered; the status is all we have.
     }
-    throw new Error(message);
+    throw new CourseMapRequestError(message, response.status);
   }
   return (await response.json()) as T;
 }
@@ -267,16 +279,78 @@ export function lectureDocPath(lecture: number): string {
   return `lectures/${String(lecture).padStart(2, "0")}.md`;
 }
 
-/** One file's raw Markdown text, as written by the exporter. */
-export async function fetchCourseDoc(path: string): Promise<string> {
+/** One Markdown export file with the metadata the editor needs. */
+export interface CourseDocData {
+  path: string;
+  content: string;
+  locked: boolean;
+  mtime: number;
+  size: number;
+}
+
+/** One file's raw Markdown plus its lock state, mtime and size. */
+export async function fetchCourseDocData(path: string): Promise<CourseDocData> {
   const response = await apiFetch(
     scopedUrl(`${BASE}/md?path=${encodeURIComponent(path)}`, activeWorkspaceId()),
     { cache: "no-store" },
   );
   if (!response.ok) {
-    throw new Error(`Request failed: ${response.status}`);
+    throw new CourseMapRequestError(`Request failed: ${response.status}`, response.status);
   }
-  return response.text();
+  const content = await response.text();
+  const locked = response.headers.get("x-course-map-locked") === "true";
+  const rawMtime = response.headers.get("x-course-map-mtime");
+  const rawSize = response.headers.get("x-course-map-size");
+  const parsedMtime = rawMtime === null ? Number.NaN : Number(rawMtime);
+  const parsedSize = rawSize === null ? Number.NaN : Number(rawSize);
+  return {
+    path,
+    content,
+    locked,
+    mtime: Number.isFinite(parsedMtime) ? parsedMtime : Date.now() / 1000,
+    size: Number.isFinite(parsedSize) ? parsedSize : content.length,
+  };
+}
+
+/** One file's raw Markdown text, as written by the exporter. */
+export async function fetchCourseDoc(path: string): Promise<string> {
+  return (await fetchCourseDocData(path)).content;
+}
+
+export interface SaveCourseDocResult {
+  path: string;
+  locked: boolean;
+  mtime: number;
+  size: number;
+}
+
+/** Save one Markdown file; a stale ``baseMtime`` makes the server answer 409. */
+export function saveCourseDoc(
+  path: string,
+  content: string,
+  baseMtime: number,
+): Promise<SaveCourseDocResult> {
+  return request<SaveCourseDocResult>("/md", {
+    method: "PUT",
+    body: JSON.stringify({ path, content, base_mtime: baseMtime }),
+  });
+}
+
+export interface CourseDocLockResult {
+  path: string;
+  locked: boolean;
+  locked_at: string | null;
+  locked_by: string | null;
+  mtime: number;
+  size: number;
+}
+
+/** Protect (or release) one file from the Markdown exporter. */
+export function setCourseDocLock(path: string, locked: boolean): Promise<CourseDocLockResult> {
+  return request<CourseDocLockResult>("/md/lock", {
+    method: "POST",
+    body: JSON.stringify({ path, locked }),
+  });
 }
 
 export type ConceptLevel = 0 | 1 | 2 | 3;

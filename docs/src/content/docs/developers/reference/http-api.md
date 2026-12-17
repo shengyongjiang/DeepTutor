@@ -1036,6 +1036,8 @@ Generated from `deeptutor/modules/manifests/*.json` and `deeptutor/api/router_in
 | `PATCH` | `/api/course-map/lectures/{lecture_number}/progress` |
 | `PATCH` | `/api/course-map/papers/{paper_id}/progress` |
 | `GET` | `/api/course-map/md` |
+| `PUT` | `/api/course-map/md` |
+| `POST` | `/api/course-map/md/lock` |
 | `GET` | `/api/course-map/lectures/{lecture_number}/pdf` |
 
 #### `creations:router` — `/api/creations` · learning

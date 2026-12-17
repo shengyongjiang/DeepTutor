@@ -279,6 +279,24 @@ class ConceptProgressUpdate(BaseModel):
     level: int = Field(ge=0, le=3)
 
 
+class MarkdownUpdate(BaseModel):
+    """A full-document save; ``base_mtime`` rejects a stale editor tab."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    path: str
+    content: str
+    base_mtime: float | None = None
+
+
+class MarkdownLockUpdate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    path: str
+    locked: bool
+    locked_by: str | None = None
+
+
 __all__ = [
     "CONCEPT_LEVELS",
     "LECTURE_STATUSES",
@@ -299,6 +317,8 @@ __all__ = [
     "LectureSlides",
     "LectureStatus",
     "LectureVideo",
+    "MarkdownLockUpdate",
+    "MarkdownUpdate",
     "LectureVideos",
     "OutlineRow",
     "PaperProgress",

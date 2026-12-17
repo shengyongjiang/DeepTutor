@@ -763,3 +763,192 @@ def test_a_symlink_to_the_course_map_is_not_served(
     assert "leak.md" not in [
         row["path"] for row in client.get("/api/course-map/md").json()["files"]
     ]
+
+
+# --------------------------------------------------------------------------- #
+# Markdown editing and locks
+# --------------------------------------------------------------------------- #
+
+
+def test_markdown_file_metadata_rides_along_with_reads(
+    store: CourseMapStore, client: TestClient
+) -> None:
+    write_map(store)
+    write_md(store, dict(MD_FILES))
+
+    listing = client.get("/api/course-map/md").json()["files"]
+    index = next(row for row in listing if row["path"] == "index.md")
+    assert index["locked"] is False
+    assert isinstance(index["mtime"], float)
+    assert index["size"] == len(MD_FILES["index.md"].encode("utf-8"))
+
+    response = client.get("/api/course-map/md", params={"path": "index.md"})
+    assert response.headers["x-course-map-locked"] == "false"
+    assert float(response.headers["x-course-map-mtime"]) == pytest.approx(index["mtime"])
+    assert int(response.headers["x-course-map-size"]) == index["size"]
+
+
+def test_put_markdown_writes_atomically_and_keeps_the_previous_version(
+    store: CourseMapStore, client: TestClient
+) -> None:
+    write_map(store)
+    write_md(store, dict(MD_FILES))
+    root = course_md_dir(store)
+    before = client.get("/api/course-map/md", params={"path": "index.md"})
+
+    response = client.put(
+        "/api/course-map/md",
+        json={
+            "path": "index.md",
+            "content": "# 新大纲\n\n第一行\n  缩进保留\n",
+            "base_mtime": float(before.headers["x-course-map-mtime"]),
+        },
+    )
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["path"] == "index.md"
+    assert body["locked"] is False
+    assert body["size"] == len("# 新大纲\n\n第一行\n  缩进保留\n".encode("utf-8"))
+    assert (root / "index.md").read_text(encoding="utf-8") == "# 新大纲\n\n第一行\n  缩进保留\n"
+    assert (root / "index.md.bak").read_text(encoding="utf-8") == MD_FILES["index.md"]
+    # The response's new mtime is usable as the next save's base.
+    second = client.put(
+        "/api/course-map/md",
+        json={"path": "index.md", "content": "# 第二版\n", "base_mtime": body["mtime"]},
+    )
+    assert second.status_code == 200
+    assert (root / "index.md.bak").read_text(encoding="utf-8") == "# 新大纲\n\n第一行\n  缩进保留\n"
+
+
+def test_put_markdown_rejects_a_stale_base_mtime_with_409(
+    store: CourseMapStore, client: TestClient
+) -> None:
+    write_map(store)
+    write_md(store, dict(MD_FILES))
+    root = course_md_dir(store)
+    before = client.get("/api/course-map/md", params={"path": "index.md"})
+    base_mtime = float(before.headers["x-course-map-mtime"])
+    # Another tab saves first.
+    (root / "index.md").write_text("# 另一个标签页\n", encoding="utf-8")
+
+    response = client.put(
+        "/api/course-map/md",
+        json={"path": "index.md", "content": "# 我的版本\n", "base_mtime": base_mtime},
+    )
+
+    assert response.status_code == 409
+    assert response.json()["detail"] == "文件已被修改，请刷新"
+    assert (root / "index.md").read_text(encoding="utf-8") == "# 另一个标签页\n"
+
+
+def test_markdown_lock_and_unlock_are_stored_in_the_sidecar(
+    store: CourseMapStore, client: TestClient
+) -> None:
+    write_map(store)
+    write_md(store, dict(MD_FILES))
+    root = course_md_dir(store)
+
+    locked = client.post("/api/course-map/md/lock", json={"path": "index.md", "locked": True})
+
+    assert locked.status_code == 200
+    body = locked.json()
+    assert body["locked"] is True
+    assert body["locked_at"]
+    assert body["locked_by"] == "user"
+    sidecar = json.loads((root / ".locks.json").read_text(encoding="utf-8"))
+    assert sidecar["index.md"]["locked"] is True
+    assert sidecar["index.md"]["locked_at"] == body["locked_at"]
+    assert sidecar["index.md"]["locked_by"] == "user"
+    assert "locked" not in (root / "index.md").read_text(encoding="utf-8")
+
+    listing = client.get("/api/course-map/md").json()["files"]
+    assert next(row for row in listing if row["path"] == "index.md")["locked"] is True
+    read = client.get("/api/course-map/md", params={"path": "index.md"})
+    assert read.headers["x-course-map-locked"] == "true"
+
+    refused = client.put(
+        "/api/course-map/md",
+        json={"path": "index.md", "content": "# blocked\n", "base_mtime": body["mtime"]},
+    )
+    assert refused.status_code in (403, 409)
+    assert "锁定" in refused.json()["detail"]
+    assert (root / "index.md").read_text(encoding="utf-8") == MD_FILES["index.md"]
+
+    unlocked = client.post(
+        "/api/course-map/md/lock", json={"path": "index.md", "locked": False}
+    )
+    assert unlocked.status_code == 200
+    assert unlocked.json()["locked"] is False
+    sidecar = json.loads((root / ".locks.json").read_text(encoding="utf-8"))
+    assert sidecar["index.md"]["locked"] is False
+
+    saved = client.put(
+        "/api/course-map/md",
+        json={"path": "index.md", "content": "# unlocked save\n", "base_mtime": unlocked.json()["mtime"]},
+    )
+    assert saved.status_code == 200
+    assert (root / "index.md").read_text(encoding="utf-8") == "# unlocked save\n"
+
+
+@pytest.mark.parametrize(
+    "path",
+    [
+        "../course_map.json",
+        "lectures/../../escape.md",
+        "/etc/passwd.md",
+        "lectures/01.txt",
+        "",
+        "..\\escape.md",
+    ],
+)
+def test_put_markdown_rejects_unsafe_paths(
+    store: CourseMapStore, client: TestClient, tmp_path: Path, path: str
+) -> None:
+    write_map(store)
+    write_md(store, dict(MD_FILES))
+
+    response = client.put("/api/course-map/md", json={"path": path, "content": "# nope\n"})
+
+    assert 400 <= response.status_code < 500
+    assert not (tmp_path / "escape.md").exists()
+
+
+def test_put_markdown_refuses_symlink_escape_and_oversized_files(
+    store: CourseMapStore, client: TestClient, tmp_path: Path
+) -> None:
+    write_map(store)
+    root = course_md_dir(store)
+    root.mkdir(parents=True, exist_ok=True)
+    outside = tmp_path / "secret.md"
+    outside.write_text("# secret\n", encoding="utf-8")
+    (root / "leak.md").symlink_to(outside)
+
+    escaped = client.put(
+        "/api/course-map/md", json={"path": "leak.md", "content": "# overwritten\n"}
+    )
+    assert escaped.status_code == 400
+    assert outside.read_text(encoding="utf-8") == "# secret\n"
+
+    too_large = client.put(
+        "/api/course-map/md",
+        json={"path": "big.md", "content": "x" * (2 * 1024 * 1024 + 1)},
+    )
+    assert too_large.status_code == 413
+    assert not (root / "big.md").exists()
+
+
+def test_lock_rejects_unsafe_or_missing_paths(store: CourseMapStore, client: TestClient) -> None:
+    write_map(store)
+    write_md(store, dict(MD_FILES))
+
+    assert (
+        client.post("/api/course-map/md/lock", json={"path": "../x.md", "locked": True}).status_code
+        == 400
+    )
+    assert (
+        client.post(
+            "/api/course-map/md/lock", json={"path": "lectures/99.md", "locked": True}
+        ).status_code
+        == 404
+    )

@@ -339,3 +339,43 @@ def test_main_without_a_course_map_fails_loudly(tmp_path: Path, capsys) -> None:
 
     assert exporter.main(["--data-root", str(data_root), "--all"]) == 1
     assert "no Space under this data root has a course map" in capsys.readouterr().err
+
+
+def test_locked_files_are_skipped_and_reported(tmp_path: Path, capsys) -> None:
+    data_root = tmp_path / "data"
+    home = data_root / "user" / "workspaces" / "ws_demo" / ".deeptutor"
+    exported = course(home)
+    md = exporter.course_dir_from_home(home) / "md"
+    exporter.render_course(exported, md)
+    # A hand edit the learner protected from regeneration.
+    edited = "# My outline\n"
+    (md / "index.md").write_text(edited, encoding="utf-8")
+    (md / ".locks.json").write_text(
+        json.dumps(
+            {
+                "index.md": {
+                    "locked": True,
+                    "locked_at": "2026-12-17T00:00:00+00:00",
+                    "locked_by": "user",
+                }
+            }
+        ),
+        encoding="utf-8",
+    )
+
+    report = exporter.render_course(exported, md)
+
+    assert (md / "index.md").read_text(encoding="utf-8") == edited
+    assert report["skipped"] == ["index.md"]
+    assert report["changed"] == 0
+
+    # A content change that would normally rewrite the other files still does,
+    # while the locked outline stays untouched and the run lists what it skipped.
+    document = json.loads(json.dumps(COURSE))
+    document["title"] = "Changed title"
+    exit_code = exporter.main(["--data-root", str(data_root), "--space", "ws_demo"])
+    assert exit_code == 0
+    assert (md / "index.md").read_text(encoding="utf-8") == edited
+    out = capsys.readouterr().out
+    assert "跳过 1 个已锁定文件" in out
+    assert "index.md" in out
