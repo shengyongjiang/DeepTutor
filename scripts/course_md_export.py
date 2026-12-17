@@ -393,6 +393,7 @@ def render_lecture(course: Course, lecture: dict[str, Any]) -> str:
     title = str(lecture.get("zh") or lecture.get("title") or f"Lecture {number}")
     pages = int(slides.get("pages") or 0)
     deck_label = str(slides.get("label") or f"Lecture {number:02d} slides")
+    checks = [row for row in lecture.get("checks") or [] if isinstance(row, dict)]
 
     out: list[str] = [
         frontmatter(
@@ -430,6 +431,14 @@ def render_lecture(course: Course, lecture: dict[str, Any]) -> str:
         nav.append(f"[下一讲 L{following:02d}]({following:02d}.md)")
     out += [" · ".join(nav), ""]
 
+    # -- checks -------------------------------------------------------------
+    if checks:
+        out += ["## 学习检查", ""]
+        for row in checks:
+            mark = "x" if row.get("done") else " "
+            out.append(f"- [{mark}] {row.get('label') or row.get('id') or ''}")
+        out.append("")
+
     # -- overview -----------------------------------------------------------
     out += ["## 本讲概览", "", "| 项目 | 内容 |", "|---|---|"]
     if slides:
@@ -455,7 +464,6 @@ def render_lecture(course: Course, lecture: dict[str, Any]) -> str:
         out.append("| 视频 | — |")
     if lecture.get("quiz_count"):
         out.append(f"| 自测题 | {int(lecture['quiz_count'])} 道 |")
-    checks = [row for row in lecture.get("checks") or [] if isinstance(row, dict)]
     if checks:
         out.append(f"| 学习检查 | {len(checks)} 项 |")
     out.append("")
@@ -558,14 +566,6 @@ def render_lecture(course: Course, lecture: dict[str, Any]) -> str:
                 out += ["**关系**：" + " · ".join(relations), ""]
     else:
         out += ["本讲没有登记概念。", ""]
-
-    # -- checks -------------------------------------------------------------
-    if checks:
-        out += ["## 学习检查", ""]
-        for row in checks:
-            mark = "x" if row.get("done") else " "
-            out.append(f"- [{mark}] {row.get('label') or row.get('id') or ''}")
-        out.append("")
     return "\n".join(out)
 
 

@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { CourseMapOverview, LectureHub } from "@/extensions/course-map/api";
@@ -254,17 +254,14 @@ describe("LectureHubPage around the Markdown", () => {
     expect(classes(table!.parentElement)).toContain("min-w-0");
   });
 
-  it("links the original PDF and embeds it only when asked", async () => {
+  it("links the original PDF without an embed toggle or iframe", async () => {
     render(<LectureHubPage lecture={3} />);
     await screen.findByText(new RegExp(LONG_TITLE));
 
     expect(document.querySelector(`a[href="${DECK_HREF}"]`)).not.toBeNull();
+    expect(screen.queryByRole("button", { name: /Embed the PDF/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /Hide the PDF/ })).toBeNull();
     expect(document.querySelector("iframe")).toBeNull();
-
-    fireEvent.click(screen.getByRole("button", { name: /Embed the PDF/ }));
-
-    const frame = document.querySelector("iframe");
-    expect(frame).toHaveAttribute("src", DECK_HREF);
   });
 
   it("opens the deck's own reading material beside the chat when it exists", async () => {
@@ -280,9 +277,9 @@ describe("LectureHubPage around the Markdown", () => {
     expect(link!.closest("section")).toHaveTextContent(/Slides/);
     // In-app route: the reading companion replaces the page, not a new tab.
     expect(link).not.toHaveAttribute("target");
-    // The raw PDF and the embed toggle stay exactly as they were.
+    // The raw PDF link stays; there is no embed toggle.
     expect(document.querySelector(`a[href="${DECK_HREF}"]`)).not.toBeNull();
-    expect(screen.getByRole("button", { name: /Embed the PDF/ })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Embed the PDF/ })).toBeNull();
   });
 
   it("draws no reading button for a deck that was never imported", async () => {
@@ -296,18 +293,24 @@ describe("LectureHubPage around the Markdown", () => {
     expect(document.querySelector(`a[href="${DECK_HREF}"]`)).not.toBeNull();
   });
 
-  it("keeps the learner's controls in the shell", async () => {
+  it("keeps the learner's controls in the shell without the checklist card", async () => {
     render(<LectureHubPage lecture={3} />);
     await screen.findByText(new RegExp(LONG_TITLE));
 
-    // Status, the checklist flags and reading progress are state, not content.
+    // Status, reading progress and the native loop are state, not content.
     expect(screen.getByRole("button", { name: "In progress" })).toHaveAttribute(
       "aria-pressed",
       "true",
     );
-    expect(screen.getByRole("button", { name: /Went through the slides/ })).toBeInTheDocument();
     expect(screen.getByText("Reading progress")).toBeInTheDocument();
     expect(screen.getByText("ReAct")).toBeInTheDocument();
+    expect(screen.getByText("DeepTutor study loop")).toBeInTheDocument();
+    // The Markdown owns the checklist; the page must not draw a second one.
+    expect(screen.queryByText("This lecture's checklist")).toBeNull();
+    expect(screen.queryByRole("button", { name: /Went through the slides/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /Watched the video/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /Wrote notes/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /Mark as watched/ })).toBeNull();
   });
 
   it("explains a course that was imported but never exported", async () => {

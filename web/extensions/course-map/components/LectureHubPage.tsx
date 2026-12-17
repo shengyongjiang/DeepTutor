@@ -7,11 +7,9 @@ import {
   AlertCircle,
   ArrowLeft,
   ArrowRight,
-  Check,
   ChevronLeft,
   ChevronRight,
   ExternalLink,
-  FileText,
   GraduationCap,
   MessageSquare,
   Network,
@@ -51,10 +49,9 @@ const PAPER_STATUS_ORDER: PaperStatus[] = ["unread", "read", "reread", "skip"];
  *
  * Video, deck, readings and concepts are the Markdown file `lectures/NN.md`;
  * this page renders it and keeps the controls that are the
- * learner's state rather than the course's content: status, watched/slides/
- * notes flags, reading progress, and the links into Mastery, Practice and the
- * Notebook. The slide PDF is served as-is — linked, and embedded on request —
- * never converted.
+ * learner's state rather than the course's content: status, reading progress,
+ * and the links into Mastery, Practice and the Notebook. The slide PDF is
+ * served as-is — linked, never converted.
  */
 export function LectureHubPage({ lecture: lectureNumber }: { lecture: number }) {
   const { i18n } = useTranslation();
@@ -67,7 +64,6 @@ export function LectureHubPage({ lecture: lectureNumber }: { lecture: number }) 
   const [loading, setLoading] = useState(true);
   const [notice, setNotice] = useState("");
   const [revision, setRevision] = useState(0);
-  const [showPdf, setShowPdf] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -264,38 +260,6 @@ export function LectureHubPage({ lecture: lectureNumber }: { lecture: number }) 
         </div>
 
         <div className="min-w-0 space-y-5">
-          <Card title={copy.checks}>
-            <div className="space-y-1.5">
-              <CheckRow
-                label={copy.checkVideo}
-                checked={progress.watched}
-                onToggle={() => saveProgress({ watched: !progress.watched })}
-              />
-              <CheckRow
-                label={copy.checkSlides}
-                checked={progress.slides}
-                onToggle={() => saveProgress({ slides: !progress.slides })}
-              />
-              <CheckRow
-                label={copy.checkNotes}
-                checked={progress.notes}
-                onToggle={() => saveProgress({ notes: !progress.notes })}
-              />
-            </div>
-            <button
-              type="button"
-              onClick={() => saveProgress({ watched: !progress.watched })}
-              className={`mt-3 inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs transition-colors ${
-                progress.watched
-                  ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
-                  : "border-[var(--border)] text-[var(--foreground)] hover:bg-[var(--muted)]"
-              }`}
-            >
-              <Check size={13} />
-              {progress.watched ? `${copy.watched} ✓` : copy.markWatched}
-            </button>
-          </Card>
-
           {pdfHref ? (
             <Card
               title={
@@ -320,21 +284,6 @@ export function LectureHubPage({ lecture: lectureNumber }: { lecture: number }) 
               }
             >
               {readingEntry}
-              <button
-                type="button"
-                onClick={() => setShowPdf((value) => !value)}
-                aria-expanded={showPdf}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border)] px-2.5 py-1 text-[11.5px] text-[var(--foreground)] hover:bg-[var(--muted)]"
-              >
-                <FileText size={12} /> {showPdf ? copy.hidePdf : copy.embedPdf}
-              </button>
-              {showPdf ? (
-                <iframe
-                  src={pdfHref}
-                  title={`${copy.slides} L${String(lecture.n).padStart(2, "0")}`}
-                  className="mt-3 h-[70vh] w-full min-w-0 rounded-lg border border-[var(--border)]"
-                />
-              ) : null}
             </Card>
           ) : lecture.slides.url || readingHref ? (
             <Card title={copy.slides}>
@@ -478,36 +427,6 @@ export function LectureHubPage({ lecture: lectureNumber }: { lecture: number }) 
         </div>
       </div>
     </FeaturePage>
-  );
-}
-
-function CheckRow({
-  label,
-  checked,
-  onToggle,
-}: {
-  label: string;
-  checked: boolean;
-  onToggle: () => void;
-}) {
-  return (
-    <button
-      type="button"
-      onClick={onToggle}
-      aria-pressed={checked}
-      className="flex w-full min-w-0 items-center gap-2 rounded-lg px-1 py-1 text-left text-[12.5px] text-[var(--foreground)] hover:bg-[var(--muted)]/60"
-    >
-      <span
-        className={`flex h-4 w-4 shrink-0 items-center justify-center rounded border ${
-          checked
-            ? "border-emerald-500/60 bg-emerald-500/15 text-emerald-700 dark:text-emerald-300"
-            : "border-[var(--border)]"
-        }`}
-      >
-        {checked ? <Check size={11} /> : null}
-      </span>
-      <span className="min-w-0 break-words">{label}</span>
-    </button>
   );
 }
 
