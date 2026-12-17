@@ -1,10 +1,10 @@
 """Course Map API: the imported course of the active Space plus learner state.
 
-Three things live here and nothing else: read the course, read one lecture, and
-record progress. Everything a page shows is derived from the two JSON files in
-the Space's ``courses/`` directory, so an ordinary Space that never ran the
-importer answers ``{"configured": false}`` and the sidebar keeps the entry out
-of the way.
+This router reads the course, one lecture and the Markdown export, records
+learner progress, and edits/locks the Markdown files. Everything a page shows
+is derived from the two JSON files in the Space's ``courses/`` directory, so an
+ordinary Space that never ran the importer answers ``{"configured": false}``
+and the sidebar keeps the entry out of the way.
 """
 
 from __future__ import annotations
@@ -22,15 +22,20 @@ from deeptutor.services.course_map import (
     CourseMap,
     CourseMapStore,
     LectureProgressUpdate,
+    MarkdownError,
+    MarkdownLockUpdate,
+    MarkdownUpdate,
     PaperProgressUpdate,
     concept_graph,
     course_md_dir,
     get_course_map_store,
     lecture_payload,
     lecture_slides_file,
-    md_file,
+    md_document,
     md_listing,
     overview,
+    set_markdown_lock,
+    write_markdown_file,
 )
 
 logger = logging.getLogger(__name__)
@@ -140,20 +145,64 @@ async def get_course_markdown(path: str | None = Query(default=None)) -> Any:
     """The course's Markdown export: a file list, or one file's text.
 
     ``scripts/course_md_export.py`` writes ``courses/md/``; the pages render it
-    instead of hand-written JSX. Without ``path`` this lists every file so the
-    page can tell "not exported yet" from "lecture missing"; with it, the raw
-    Markdown comes back as ``text/markdown``. A Space with no export answers an
-    empty list, never an error.
+    instead of hand-written JSX. Without ``path`` this lists every file (with
+    ``locked``, ``mtime`` and ``size``) so the page can tell "not exported yet"
+    from "lecture missing"; with it, the raw Markdown comes back as
+    ``text/markdown`` and those three values ride along as ``X-Course-Map-*``
+    headers so existing text consumers stay compatible. A Space with no export
+    answers an empty list, never an error.
     """
     store = get_course_map_store()
     root = await asyncio.to_thread(course_md_dir, store)
     if not path:
         return {"files": await asyncio.to_thread(md_listing, root)}
-    resolved = await asyncio.to_thread(md_file, root, path)
-    if resolved is None:
-        raise HTTPException(status_code=404, detail=f"No Markdown file {path!r} in this course.")
-    text = await asyncio.to_thread(resolved.read_text, encoding="utf-8")
-    return PlainTextResponse(text, media_type="text/markdown; charset=utf-8")
+    try:
+        _resolved, text, meta = await asyncio.to_thread(md_document, root, path)
+    except MarkdownError as exc:
+        raise HTTPException(status_code=exc.status, detail=exc.detail) from exc
+    return PlainTextResponse(
+        text,
+        media_type="text/markdown; charset=utf-8",
+        headers={
+            "X-Course-Map-Locked": "true" if meta["locked"] else "false",
+            "X-Course-Map-Mtime": f"{meta['mtime']:.6f}",
+            "X-Course-Map-Size": str(meta["size"]),
+        },
+    )
+
+
+@router.put("/md")
+async def put_course_markdown(payload: MarkdownUpdate) -> dict[str, Any]:
+    """Save one Markdown file atomically, keeping its previous text as ``.bak``."""
+    store = get_course_map_store()
+    root = await asyncio.to_thread(course_md_dir, store)
+    try:
+        return await asyncio.to_thread(
+            write_markdown_file,
+            root,
+            payload.path,
+            payload.content,
+            base_mtime=payload.base_mtime,
+        )
+    except MarkdownError as exc:
+        raise HTTPException(status_code=exc.status, detail=exc.detail) from exc
+
+
+@router.post("/md/lock")
+async def post_course_markdown_lock(payload: MarkdownLockUpdate) -> dict[str, Any]:
+    """Lock or unlock one Markdown file so the exporter leaves it alone."""
+    store = get_course_map_store()
+    root = await asyncio.to_thread(course_md_dir, store)
+    try:
+        return await asyncio.to_thread(
+            set_markdown_lock,
+            root,
+            payload.path,
+            payload.locked,
+            locked_by=payload.locked_by,
+        )
+    except MarkdownError as exc:
+        raise HTTPException(status_code=exc.status, detail=exc.detail) from exc
 
 
 @router.get("/lectures/{lecture_number}/pdf")

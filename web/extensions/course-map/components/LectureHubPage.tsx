@@ -25,20 +25,21 @@ import { notebookRoute } from "@/lib/resource-routes";
 import { masteryTopicRoute, practiceRoute } from "@/lib/learning-routes";
 import { scopedUrl } from "@/lib/workspace-scope";
 import {
-  fetchCourseDoc,
+  fetchCourseDocData,
   fetchLectureHub,
   lectureDocPath,
   lectureSlidesPdfUrl,
   patchLectureProgress,
   patchPaperProgress,
   readingMaterialRoute,
+  type CourseDocData,
   type CourseReading,
   type LectureHub,
   type LectureProgress,
   type LectureStatus,
   type PaperStatus,
 } from "@/extensions/course-map/api";
-import { CourseMarkdown } from "./CourseMarkdown";
+import { CourseMarkdownEditor } from "./CourseMarkdownEditor";
 import { courseMapCopy, fill } from "./copy";
 import { Card } from "./ui";
 
@@ -59,7 +60,7 @@ export function LectureHubPage({ lecture: lectureNumber }: { lecture: number }) 
   const { i18n } = useTranslation();
   const copy = courseMapCopy(i18n.language);
   const [hub, setHub] = useState<LectureHub | null>(null);
-  const [doc, setDoc] = useState("");
+  const [doc, setDoc] = useState<CourseDocData | null>(null);
   const [progress, setProgress] = useState<LectureProgress | null>(null);
   const [readings, setReadings] = useState<CourseReading[]>([]);
   const [error, setError] = useState("");
@@ -78,8 +79,8 @@ export function LectureHubPage({ lecture: lectureNumber }: { lecture: number }) 
         setProgress(body.progress);
         setReadings(body.lecture.readings);
         setError("");
-        const text = await fetchCourseDoc(lectureDocPath(lectureNumber)).catch(() => "");
-        if (active) setDoc(text);
+        const data = await fetchCourseDocData(lectureDocPath(lectureNumber)).catch(() => null);
+        if (active) setDoc(data);
       })
       .catch((caught: unknown) => {
         if (!active) return;
@@ -252,8 +253,8 @@ export function LectureHubPage({ lecture: lectureNumber }: { lecture: number }) 
 
       <div className="grid min-w-0 grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1.9fr)_minmax(0,1fr)]">
         <div className="min-w-0 space-y-5">
-          {doc ? (
-            <CourseMarkdown content={doc} path={lectureDocPath(lectureNumber)} />
+          {doc && doc.content ? (
+            <CourseMarkdownEditor doc={doc} onDocChange={setDoc} />
           ) : (
             <div className="rounded-xl border border-dashed border-[var(--border)] px-6 py-10 text-center">
               <p className="text-sm text-[var(--foreground)]">{copy.mdMissing}</p>

@@ -66,10 +66,11 @@ What the files contain:
 * `concepts.md` — every concept by cluster: name, English, lecture link, pages.
 
 Re-running is safe and cheap: a file is rewritten only when its text changed,
-and a `lectures/NN.md` whose lecture left the map is removed. Nothing outside
-the Markdown directory is deleted, and no other course's data is touched unless
-`--all` asks for it. A deck page links into the original PDF (`#page=N`); PDFs
-are never converted.
+and a `lectures/NN.md` whose lecture left the map is removed. Files marked in
+`md/.locks.json` are skipped (never rewritten or removed) and the run ends with
+`跳过 N 个已锁定文件：...` listing them. Nothing outside the Markdown directory
+is deleted, and no other course's data is touched unless `--all` asks for it. A
+deck page links into the original PDF (`#page=N`); PDFs are never converted.
 
 ## API
 
@@ -80,16 +81,22 @@ with the `learning` auth surface.
 | --- | --- |
 | `GET /api/course-map` | Course, modules, lecture rows, counts and progress; `{"configured": false}` for a Space without one |
 | `GET /api/course-map/lectures/{n}` | One lecture's hub: videos, slides and outline, readings with rating and status, concepts, checks, native ids, prev/next |
-| `GET /api/course-map/md` | The Markdown export's file list (`path`, `title`, `kind`, `lecture`); `{"files": []}` when the Space has none |
-| `GET /api/course-map/md?path=lectures/01.md` | That file's raw Markdown as `text/markdown` |
+| `GET /api/course-map/md` | The Markdown export's file list (`path`, `title`, `kind`, `lecture`, `locked`, `mtime`, `size`); `{"files": []}` when the Space has none |
+| `GET /api/course-map/md?path=lectures/01.md` | That file's raw Markdown as `text/markdown`, with `X-Course-Map-Locked`, `X-Course-Map-Mtime` and `X-Course-Map-Size` headers |
+| `PUT /api/course-map/md` | Body `{path, content, base_mtime?}`: atomic UTF-8 write, previous text kept as `<file>.bak`; stale `base_mtime` or a locked file answers 409 |
+| `POST /api/course-map/md/lock` | Body `{path, locked}`: write `.locks.json` beside the export; locked files refuse saves and are skipped by the exporter |
 | `PATCH /api/course-map/lectures/{n}/progress` | Merge `status`, `watched`, `slides`, `notes` |
 | `PATCH /api/course-map/papers/{paper_id}/progress` | Merge `status` and a 0-5 `rating` |
 | `GET /api/course-map/lectures/{n}/pdf` | The slide PDF, path-confined to `source_roots` |
 
-The Markdown routes are read-only and confined to `courses/md/`: `..`, an
-absolute path, a non-`.md` name and a symlink pointing out of the export all
-answer 404. Progress writes merge into the stored document rather than
-replacing it, so two clicks a second apart cannot drop each other's change.
+Markdown reads and writes are confined to `courses/md/`: `..`, an absolute
+path, a non-`.md` name, a symlink, a file above 2 MiB and an escaping path all
+answer 4xx. Saves compare the caller's `base_mtime` with disk and answer 409
+`文件已被修改，请刷新` when another tab won the race; a locked file refuses
+saves until unlocked. Lock state lives only in `courses/md/.locks.json`
+(`locked`, `locked_at`, `locked_by`), never in the Markdown itself. Progress
+writes merge into the stored document rather than replacing it, so two clicks a
+second apart cannot drop each other's change.
 
 ## Importing
 
@@ -140,8 +147,12 @@ else.
 `lectures/NN.md`; `components/CourseMarkdown.tsx` renders them
 (`react-markdown` + GFM + KaTeX). It maps a `.md` link back onto the extension's
 routes, drops the document's own H1 because the page header owns the title, and
-keeps wide tables inside their own scroll box. The shells keep what Markdown
-cannot hold: the page header, the map/graph switch, the progress ring,
+keeps wide tables inside their own scroll box. Each document sits in a card
+with a top-right toolbar (`CourseMarkdownEditor.tsx`): preview/source toggle,
+lock/unlock (with confirmation), and in source mode save/cancel with Cmd/Ctrl+S.
+Unsaved edits intercept mode switches and leaving the page; save failures
+(including 409 conflicts) show an inline error and keep the draft. The shells
+keep what Markdown cannot hold: the page header, the map/graph switch, the progress ring,
 lecture status, the watched/slides/notes flags, reading rating and status, the
 Mastery/Practice/Notebook links, and the slide PDF (linked, and embedded on
 request — never converted).

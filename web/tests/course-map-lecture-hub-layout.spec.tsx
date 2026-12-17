@@ -35,6 +35,25 @@ vi.mock("@/extensions/course-map/api", () => ({
     state.requested.push(path);
     return state.doc;
   },
+  fetchCourseDocData: async (path: string) => {
+    state.requested.push(path);
+    return {
+      path,
+      content: state.doc,
+      locked: false,
+      mtime: 100,
+      size: state.doc.length,
+    };
+  },
+  saveCourseDoc: async () => ({ path: "index.md", locked: false, mtime: 101, size: 1 }),
+  setCourseDocLock: async (path: string, locked: boolean) => ({
+    path,
+    locked,
+    locked_at: locked ? "2026-12-17T00:00:00+00:00" : null,
+    locked_by: locked ? "user" : null,
+    mtime: 100,
+    size: 1,
+  }),
   lectureDocPath: (lecture: number) => `lectures/${String(lecture).padStart(2, "0")}.md`,
   patchLectureProgress: async () => ({ lecture: 3, progress: state.hub.progress }),
   patchPaperProgress: async () => ({ progress: { status: "read", rating: 0 } }),
