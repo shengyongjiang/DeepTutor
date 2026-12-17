@@ -30,8 +30,6 @@ export interface CourseMapCopy {
   lecture: string;
   previous: string;
   next: string;
-  markWatched: string;
-  watched: string;
   slides: string;
   rawPdf: string;
   pages: string;
@@ -39,14 +37,8 @@ export interface CourseMapCopy {
   openInReadingHint: string;
   notInReading: string;
   readingProgress: string;
-  embedPdf: string;
-  hidePdf: string;
   mdMissing: string;
   mdMissingHint: string;
-  checks: string;
-  checkVideo: string;
-  checkSlides: string;
-  checkNotes: string;
   nativeLoop: string;
   nativeLoopHint: string;
   masteryTopic: string;
@@ -144,8 +136,6 @@ const en: CourseMapCopy = {
   lecture: "Lecture",
   previous: "Previous",
   next: "Next",
-  markWatched: "Mark as watched",
-  watched: "Watched",
   slides: "Slides",
   rawPdf: "Original PDF",
   pages: "{{count}} pages",
@@ -153,15 +143,9 @@ const en: CourseMapCopy = {
   openInReadingHint: "Read and ask — the PDF beside the chat",
   notInReading: "Not in Reading yet — opens the source PDF instead.",
   readingProgress: "Reading progress",
-  embedPdf: "Embed the PDF",
-  hidePdf: "Hide the PDF",
   mdMissing: "This course has not been exported to Markdown yet.",
   mdMissingHint:
     "Run scripts/course_md_export.py --space <space id>, then reload this page.",
-  checks: "This lecture's checklist",
-  checkVideo: "Watched the video",
-  checkSlides: "Went through the slides",
-  checkNotes: "Wrote notes",
   nativeLoop: "DeepTutor study loop",
   nativeLoopHint: "Everything this lecture generated lives here.",
   masteryTopic: "Mastery topic",
@@ -262,8 +246,6 @@ const zh: CourseMapCopy = {
   lecture: "讲",
   previous: "上一讲",
   next: "下一讲",
-  markWatched: "标记看完",
-  watched: "已看完",
   slides: "幻灯片",
   rawPdf: "原始 PDF",
   pages: "{{count}} 页",
@@ -271,14 +253,8 @@ const zh: CourseMapCopy = {
   openInReadingHint: "边看边问：PDF 与对话并排",
   notInReading: "尚未加入沉浸阅读，先打开原始 PDF。",
   readingProgress: "阅读进度",
-  embedPdf: "内嵌预览 PDF",
-  hidePdf: "收起 PDF",
   mdMissing: "这门课还没有导出 Markdown。",
   mdMissingHint: "先运行 scripts/course_md_export.py --space <空间 id>，再刷新本页。",
-  checks: "本讲打卡",
-  checkVideo: "看完视频",
-  checkSlides: "过完 Slides",
-  checkNotes: "整理笔记",
   nativeLoop: "DeepTutor 原生学习闭环",
   nativeLoopHint: "这一讲产出的东西都在这里。",
   masteryTopic: "掌握路径",

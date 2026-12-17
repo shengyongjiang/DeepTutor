@@ -229,6 +229,24 @@ def test_lecture_page_carries_video_deck_readings_and_concepts(tmp_path: Path) -
     assert "- **中文配音**：[第一讲](https://b23.tv/demo1)" in rendered
 
 
+def test_lecture_checks_sit_after_nav_and_before_overview(tmp_path: Path) -> None:
+    home = tmp_path / "space"
+    exported = course(home)
+    rendered = exporter.render_lecture(exported, exported.by_number[1])
+
+    nav = rendered.index("[← 课程大纲](../index.md)")
+    checks = rendered.index("## 学习检查")
+    overview = rendered.index("## 本讲概览")
+    assert nav < checks < overview
+    block = rendered[checks:overview]
+    assert block == "## 学习检查\n\n- [ ] 跑通最小 demo\n\n"
+    # The overview table keeps its own summary row.
+    assert "| 学习检查 | 1 项 |" in rendered[overview:]
+    # A lecture without checks gets no empty section.
+    plain = exporter.render_lecture(exported, exported.by_number[3])
+    assert "## 学习检查" not in plain
+
+
 def test_concept_table_groups_by_cluster(tmp_path: Path) -> None:
     home = tmp_path / "space"
     exported = course(home)
